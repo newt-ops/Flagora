@@ -485,179 +485,22 @@ body {
 }
 
 /* ==========================================================================
-   DAILY STREAK CONTINUE MODAL (3D ODOMETER, WEEKLY TRACK & CELEBRATION)
+   DAILY STREAK CONTINUE MODAL (2D ODOMETER, WEEKLY TRACK & CELEBRATION)
    ========================================================================== */
-.streak-modal-viewport {
-  perspective: 1100px;
-}
-
-.streak-modal-card {
-  background: linear-gradient(
-    165deg,
-    rgba(28, 41, 54, 0.97) 0%,
-    rgba(23, 33, 43, 0.99) 55%,
-    rgba(17, 25, 34, 0.99) 100%
-  );
-  border: 1px solid rgba(103, 197, 255, 0.18);
-  border-radius: 28px;
-  transform-style: preserve-3d;
-  will-change: transform, opacity;
-  box-shadow:
-    inset 0 1px 0 rgba(188, 230, 255, 0.18),
-    inset 0 -1px 0 rgba(36, 129, 204, 0.15),
-    0 30px 70px rgba(0, 0, 0, 0.72),
-    0 0 50px rgba(36, 129, 204, 0.18);
-  opacity: 0;
-  transform: scale(0.86) translateY(26px) rotateX(10deg);
-  transition:
-    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.35s ease;
-}
-
-.streak-modal-card.step-active {
-  opacity: 1;
-  transform: scale(1) translateY(0) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
-}
-
-.streak-modal-card.is-tilting {
-  transition:
-    opacity 0.35s ease,
-    transform 0.08s linear;
-}
-
-.streak-card-sheen {
-  background: radial-gradient(
-    circle 220px at var(--sheen-x, 50%) var(--sheen-y, 22%),
-    rgba(103, 197, 255, 0.14) 0%,
-    rgba(42, 171, 238, 0.05) 45%,
-    transparent 75%
-  );
-}
-
-.streak-modal-ambient {
-  background: radial-gradient(
-    circle,
-    rgba(42, 171, 238, 0.26) 0%,
-    rgba(36, 129, 204, 0.09) 52%,
-    transparent 74%
-  );
-}
-
-.odometer-3d-window {
-  height: 60px;
-  min-width: 90px;
-  perspective: 320px;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-}
-
-.odometer-3d-drum {
-  position: relative;
-  width: 100%;
-  height: 60px;
-  transform-style: preserve-3d;
-  transform: rotateX(0deg);
-  transition: transform 0.68s cubic-bezier(0.22, 1.28, 0.36, 1);
-}
-
-.odometer-3d-drum.rolled {
-  transform: rotateX(90deg);
-}
-
-.odometer-3d-face {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 54px;
-  line-height: 1;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  backface-visibility: hidden;
-  background: linear-gradient(180deg, #ffffff 20%, #bce6ff 68%, #67c5ff 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 6px 14px rgba(42, 171, 238, 0.36));
-}
-
-.odometer-face-front {
-  transform: rotateX(0deg) translateZ(28px);
-}
-
-.odometer-face-bottom {
-  transform: rotateX(-90deg) translateZ(28px);
-}
-
-.streak-day-label {
-  text-shadow: 0 0 18px rgba(42, 171, 238, 0.5);
-  opacity: 0.65;
-  transform: scale(0.95);
-  transition:
-    opacity 0.35s ease,
-    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.streak-day-label.lit {
-  opacity: 1;
-  transform: scale(1);
-}
-
 .weekly-connector-fill {
-  background: linear-gradient(90deg, #1b6fb5 0%, #2481cc 65%, #2aabee 100%);
-  box-shadow: 0 0 10px rgba(42, 171, 238, 0.5);
   transition: width 0.44s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.streak-day-circle {
-  background: #15202b;
-  border: 1.5px solid rgba(255, 255, 255, 0.1);
-  transition:
-    transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
-    box-shadow 0.35s ease,
-    background 0.3s ease,
-    border-color 0.3s ease;
-}
-
-.streak-day-circle.completed {
-  background: linear-gradient(135deg, #2aabee 0%, #2481cc 100%);
-  border-color: rgba(188, 230, 255, 0.4);
-  box-shadow: 0 3px 10px rgba(36, 129, 204, 0.38);
-}
-
-.streak-day-circle.today-active {
-  background: linear-gradient(135deg, #2aabee 0%, #2481cc 100%);
-  border-color: #bce6ff;
-  box-shadow: 0 0 20px rgba(42, 171, 238, 0.72);
-  animation: streakNodePop 0.58s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-}
-
-@keyframes streakNodePop {
-  0% {
-    transform: scale(1) rotateY(0deg);
-  }
-  45% {
-    transform: scale(1.28) rotateY(180deg);
-  }
-  100% {
-    transform: scale(1) rotateY(360deg);
-  }
 }
 
 .streak-pulse-ring {
   position: absolute;
   inset: -3px;
   border-radius: 50%;
-  border: 2px solid #2aabee;
+  border: 2px solid var(--tg-theme-button-color, #2481cc);
   opacity: 0;
   pointer-events: none;
 }
 
-.streak-day-circle.today-active .streak-pulse-ring {
+.today-active .streak-pulse-ring {
   animation: streakRingExpand 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
@@ -668,7 +511,7 @@ body {
   }
   100% {
     opacity: 0;
-    transform: scale(1.72);
+    transform: scale(1.6);
   }
 }
 
@@ -678,59 +521,8 @@ body {
   transition: stroke-dashoffset 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.1s;
 }
 
-.streak-day-circle.today-active .streak-today-check-path {
+.today-active .streak-today-check-path {
   stroke-dashoffset: 0;
-}
-
-.streak-copy-block {
-  opacity: 0;
-  transform: translateY(10px) translateZ(10px);
-  transition:
-    opacity 0.4s ease,
-    transform 0.44s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.streak-copy-block.revealed {
-  opacity: 1;
-  transform: translateY(0) translateZ(10px);
-}
-
-.streak-z-12 {
-  transform: translateZ(12px);
-}
-
-.streak-z-16 {
-  transform: translateZ(16px);
-}
-
-.streak-z-18 {
-  transform: translateZ(18px);
-}
-
-.streak-z-26 {
-  transform: translateZ(26px);
-}
-
-@keyframes streakLightSweep {
-  0% {
-    transform: translateX(-150%) skewX(-22deg);
-  }
-  32%,
-  100% {
-    transform: translateX(270%) skewX(-22deg);
-  }
-}
-
-.btn-streak-shimmer::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 42%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
-  animation: streakLightSweep 4.4s ease-in-out infinite;
-  pointer-events: none;
 }
 
 .streak-burst-particle {

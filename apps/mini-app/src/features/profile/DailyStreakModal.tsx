@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import type { StreakStatusResponse } from '@flagora/core';
-import { RotateCcw, Sparkles, Coins as Pins, X } from '../../components/ui/icons.js';
+import { RotateCcw, Coins as Pins, X } from '../../components/ui/icons.js';
 import { triggerHaptic } from '../../telegram/haptics.js';
 import { buildDailyStreakModalViewModel } from './dailyStreakModalHelpers.js';
 
@@ -65,15 +65,11 @@ export function DailyStreakModal({
   const [stepConnectorFilled, setStepConnectorFilled] = useState(false);
   const [stepTodayActive, setStepTodayActive] = useState(false);
   const [stepCopyRevealed, setStepCopyRevealed] = useState(false);
-  const [showDragHint, setShowDragHint] = useState(false);
   const [isReplayingSpin, setIsReplayingSpin] = useState(false);
   const [isClaiming, setIsClaiming] = useState(false);
   const [hasCelebrated, setHasCelebrated] = useState(false);
   const [celebratedRewardPins, setCelebratedRewardPins] = useState<number | null>(null);
-  const [isCardTilting, setIsCardTilting] = useState(false);
 
-  const cardRef = useRef<HTMLDivElement | null>(null);
-  const sheenRef = useRef<HTMLDivElement | null>(null);
   const ctaBtnRef = useRef<HTMLButtonElement | null>(null);
   const flameStageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -83,15 +79,7 @@ export function DailyStreakModal({
   const flameStateRef = useRef({
     targetScale: 0.01,
     currentScale: 0.01,
-    targetRotY: -0.35,
-    targetRotX: 0.08,
-    currentRotY: -0.35,
-    currentRotX: 0.08,
-    spinSurgeVelocity: 0,
     shockwaveProgress: 1,
-    isDragging: false,
-    prevX: 0,
-    prevY: 0,
   });
 
   const clearAllTimers = useCallback(() => {
@@ -114,17 +102,11 @@ export function DailyStreakModal({
     setStepConnectorFilled(false);
     setStepTodayActive(false);
     setStepCopyRevealed(false);
-    setShowDragHint(false);
     setHasCelebrated(false);
     setCelebratedRewardPins(null);
 
     flameStateRef.current.targetScale = 0.01;
     flameStateRef.current.currentScale = 0.01;
-    flameStateRef.current.targetRotY = -0.35;
-    flameStateRef.current.targetRotX = 0.08;
-    flameStateRef.current.currentRotY = -0.35;
-    flameStateRef.current.currentRotX = 0.08;
-    flameStateRef.current.spinSurgeVelocity = 0;
 
     timersRef.current.push(
       setTimeout(() => {
@@ -134,42 +116,34 @@ export function DailyStreakModal({
 
     timersRef.current.push(
       setTimeout(() => {
-        flameStateRef.current.targetScale = 1.04;
-        flameStateRef.current.targetRotY = 0.12;
-        flameStateRef.current.targetRotX = 0;
+        flameStateRef.current.targetScale = 1.0;
         triggerShockwave();
-      }, 200),
+      }, 180),
     );
 
     timersRef.current.push(
       setTimeout(() => {
         setStepOdometerRolled(true);
         setStepLabelLit(true);
-      }, 450),
+      }, 420),
     );
 
     timersRef.current.push(
       setTimeout(() => {
         setStepConnectorFilled(true);
-      }, 750),
+      }, 680),
     );
 
     timersRef.current.push(
       setTimeout(() => {
         setStepTodayActive(true);
-      }, 1060),
+      }, 920),
     );
 
     timersRef.current.push(
       setTimeout(() => {
         setStepCopyRevealed(true);
-        setShowDragHint(true);
-        timersRef.current.push(
-          setTimeout(() => {
-            setShowDragHint(false);
-          }, 3600),
-        );
-      }, 1100),
+      }, 980),
     );
   }, [clearAllTimers, triggerShockwave]);
 
@@ -204,16 +178,16 @@ export function DailyStreakModal({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const emberColors = ['#BCE6FF', '#67C5FF', '#2AABEE'];
-    const embers: EmberParticle[] = Array.from({ length: 20 }, (_, i) => ({
+    const emberColors = ['#2AABEE', '#67C5FF', '#2481CC'];
+    const embers: EmberParticle[] = Array.from({ length: 16 }, (_, i) => ({
       angle: Math.random() * Math.PI * 2,
-      radius: 26 + Math.random() * 52,
-      speedY: 32 + Math.random() * 44,
-      spinSpeed: (Math.random() - 0.5) * 4,
-      swirlSpeed: (Math.random() - 0.5) * 1.8,
-      y: Math.random() * 110 - 50,
-      maxY: 68 + Math.random() * 28,
-      size: 2.5 + Math.random() * 2.8,
+      radius: 20 + Math.random() * 40,
+      speedY: 28 + Math.random() * 38,
+      spinSpeed: (Math.random() - 0.5) * 3,
+      swirlSpeed: (Math.random() - 0.5) * 1.5,
+      y: Math.random() * 90 - 45,
+      maxY: 55 + Math.random() * 25,
+      size: 2.5 + Math.random() * 2.5,
       color: emberColors[i % emberColors.length],
     }));
 
@@ -224,7 +198,7 @@ export function DailyStreakModal({
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = stage.clientWidth || 320;
-      const h = stage.clientHeight || 164;
+      const h = stage.clientHeight || 136;
       canvas.width = w * dpr;
       canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -277,149 +251,71 @@ export function DailyStreakModal({
       const elapsed = (now - startTime) / 1000;
 
       const w = stage.clientWidth || 320;
-      const h = stage.clientHeight || 164;
+      const h = stage.clientHeight || 136;
       ctx.clearRect(0, 0, w, h);
 
       const st = flameStateRef.current;
       st.currentScale += (st.targetScale - st.currentScale) * Math.min(1, delta * 9.5);
 
-      if (Math.abs(st.spinSurgeVelocity) > 0.001) {
-        st.targetRotY += st.spinSurgeVelocity * delta;
-        st.spinSurgeVelocity *= 0.92;
-      }
-
-      if (!st.isDragging) {
-        st.targetRotY += Math.sin(elapsed * 1.3) * 0.0025;
-        st.targetRotX += (0 - st.targetRotX) * Math.min(1, delta * 3.5);
-      }
-
-      st.currentRotY += (st.targetRotY - st.currentRotY) * Math.min(1, delta * 10);
-      st.currentRotX += (st.targetRotX - st.currentRotX) * Math.min(1, delta * 10);
-
       const cx = w / 2;
-      const cy = h / 2 + 8 + Math.sin(elapsed * 2.4) * 3.5;
-      const breathe = 1 + Math.sin(elapsed * 3.2) * 0.028;
+      const cy = h / 2 + 4 + Math.sin(elapsed * 2.4) * 2.5;
+      const breathe = 1 + Math.sin(elapsed * 3.2) * 0.024;
       const scaleX = st.currentScale * breathe;
       const scaleY = st.currentScale * (2 - breathe);
-      const rotParallax = Math.sin(st.currentRotY) * 14;
-      const tiltScale = Math.max(0.76, Math.cos(st.currentRotX * 0.8));
 
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.scale(scaleX, scaleY * tiltScale);
+      ctx.scale(scaleX, scaleY);
 
-      const radialGlow = ctx.createRadialGradient(0, 0, 6, 0, 0, 74);
-      radialGlow.addColorStop(0, 'rgba(103, 197, 255, 0.34)');
-      radialGlow.addColorStop(0.55, 'rgba(42, 171, 238, 0.12)');
-      radialGlow.addColorStop(1, 'rgba(42, 171, 238, 0)');
+      const radialGlow = ctx.createRadialGradient(0, 0, 6, 0, 0, 68);
+      radialGlow.addColorStop(0, 'rgba(42, 171, 238, 0.28)');
+      radialGlow.addColorStop(0.55, 'rgba(36, 129, 204, 0.08)');
+      radialGlow.addColorStop(1, 'rgba(36, 129, 204, 0)');
       ctx.fillStyle = radialGlow;
       ctx.beginPath();
-      ctx.arc(0, 0, 74, 0, Math.PI * 2);
+      ctx.arc(0, 0, 68, 0, Math.PI * 2);
       ctx.fill();
 
-      const drawGyroRing = (
-        rx: number,
-        ry: number,
-        angle: number,
-        color: string,
-        alpha: number,
-        lineW: number,
-      ) => {
-        ctx.save();
-        ctx.rotate(angle);
-        ctx.strokeStyle = color;
-        ctx.globalAlpha = alpha;
-        ctx.lineWidth = lineW;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      };
-
-      drawGyroRing(
-        64,
-        22 + Math.sin(elapsed * 1.4) * 6,
-        0.48 + st.currentRotY * 0.35 + elapsed * 0.45,
-        '#67C5FF',
-        0.52,
-        1.5,
-      );
-      drawGyroRing(
-        72,
-        24 + Math.cos(elapsed * 1.2) * 6,
-        -0.55 - st.currentRotY * 0.35 - elapsed * 0.36,
-        '#2AABEE',
-        0.34,
-        1.2,
-      );
-
       if (st.shockwaveProgress < 1) {
-        st.shockwaveProgress = Math.min(1, st.shockwaveProgress + delta * 1.65);
+        st.shockwaveProgress = Math.min(1, st.shockwaveProgress + delta * 1.8);
         const easeOut = 1 - Math.pow(1 - st.shockwaveProgress, 3);
-        const swRx = 26 + easeOut * 62;
-        const swRy = (26 + easeOut * 62) * 0.36;
+        const swRx = 20 + easeOut * 54;
+        const swRy = (20 + easeOut * 54) * 0.34;
         ctx.save();
-        ctx.strokeStyle = '#67C5FF';
-        ctx.globalAlpha = (1 - st.shockwaveProgress) * 0.72;
-        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = '#2AABEE';
+        ctx.globalAlpha = (1 - st.shockwaveProgress) * 0.65;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.ellipse(0, 26, swRx, swRy, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 24, swRx, swRy, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
 
-      const wave1 = Math.sin(elapsed * 4.2) * 5;
-      drawFlameTongue(
-        rotParallax * 0.2,
-        4,
-        44,
-        118,
-        6 + wave1 + rotParallax * 0.4,
-        '#67C5FF',
-        '#1B6FB5',
-        0.36,
-      );
+      const wave1 = Math.sin(elapsed * 4.2) * 4;
+      drawFlameTongue(0, 4, 40, 108, 5 + wave1, '#67C5FF', '#1B6FB5', 0.35);
 
-      const wave2 = Math.sin(elapsed * 4.8 + 1.2) * 4.2;
-      drawFlameTongue(
-        rotParallax * 0.3,
-        6,
-        35,
-        104,
-        4 + wave2 + rotParallax * 0.35,
-        '#67C5FF',
-        '#2481CC',
-        0.92,
-      );
+      const wave2 = Math.sin(elapsed * 4.8 + 1.2) * 3.5;
+      drawFlameTongue(0, 6, 32, 94, 3 + wave2, '#67C5FF', '#2481CC', 0.9);
 
-      const wave3 = Math.sin(elapsed * 5.5 + 2.4) * 3.5;
-      drawFlameTongue(
-        -13 + rotParallax * 0.45,
-        14,
-        20,
-        70,
-        -10 + wave3,
-        '#BCE6FF',
-        '#2AABEE',
-        0.86,
-      );
+      const wave3 = Math.sin(elapsed * 5.5 + 2.4) * 2.8;
+      drawFlameTongue(-10, 12, 18, 64, -8 + wave3, '#BCE6FF', '#2AABEE', 0.85);
 
-      const wave4 = Math.sin(elapsed * 5.1 + 3.1) * 2.5;
-      drawFlameTongue(rotParallax * 0.15, 18, 18, 58, 2 + wave4, '#FFFFFF', '#67C5FF', 0.96);
+      const wave4 = Math.sin(elapsed * 5.1 + 3.1) * 2.2;
+      drawFlameTongue(0, 16, 16, 52, 2 + wave4, '#E0F4FF', '#67C5FF', 0.95);
 
       for (const e of embers) {
         e.y -= e.speedY * delta;
         e.angle += e.swirlSpeed * delta;
-        const progress = (60 - e.y) / (60 + e.maxY);
+        const progress = (55 - e.y) / (55 + e.maxY);
         const taper = Math.max(0.3, 1 - progress * 0.45);
-        const px = Math.cos(e.angle + st.currentRotY) * e.radius * taper;
+        const px = Math.cos(e.angle) * e.radius * taper;
         const py = e.y;
         const fade = progress < 0.2 ? progress / 0.2 : Math.max(0, 1 - (progress - 0.55) / 0.45);
 
         ctx.save();
         ctx.translate(px, py);
         ctx.rotate(elapsed * e.spinSpeed);
-        ctx.globalAlpha = fade * 0.9;
+        ctx.globalAlpha = fade * 0.85;
         ctx.fillStyle = e.color;
         const s = e.size * (0.6 + fade * 0.5);
         ctx.beginPath();
@@ -432,7 +328,7 @@ export function DailyStreakModal({
         ctx.restore();
 
         if (e.y <= -e.maxY) {
-          e.y = 48 + Math.random() * 12;
+          e.y = 44 + Math.random() * 10;
           e.angle = Math.random() * Math.PI * 2;
         }
       }
@@ -450,84 +346,6 @@ export function DailyStreakModal({
     };
   }, [isOpen]);
 
-  const handleStagePointerDown = (clientX: number, clientY: number) => {
-    flameStateRef.current.isDragging = true;
-    flameStateRef.current.prevX = clientX;
-    flameStateRef.current.prevY = clientY;
-    setShowDragHint(false);
-  };
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleMove = (clientX: number, clientY: number) => {
-      const st = flameStateRef.current;
-      if (st.isDragging) {
-        const dx = clientX - st.prevX;
-        const dy = clientY - st.prevY;
-        st.prevX = clientX;
-        st.prevY = clientY;
-        st.targetRotY += dx * 0.015;
-        st.targetRotX = Math.max(-0.65, Math.min(0.65, st.targetRotX + dy * 0.01));
-        return;
-      }
-
-      const card = cardRef.current;
-      if (!card || !stepCardActive) return;
-      const rect = card.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-
-      const normX = ((clientX - rect.left) / rect.width) * 2 - 1;
-      const normY = ((clientY - rect.top) / rect.height) * 2 - 1;
-      const clampedX = Math.max(-1, Math.min(1, normX));
-      const clampedY = Math.max(-1, Math.min(1, normY));
-
-      const tiltX = (-clampedY * 6.5).toFixed(2);
-      const tiltY = (clampedX * 6.5).toFixed(2);
-      card.style.setProperty('--tilt-x', `${tiltX}deg`);
-      card.style.setProperty('--tilt-y', `${tiltY}deg`);
-      setIsCardTilting(true);
-
-      if (sheenRef.current) {
-        const px = ((clampedX + 1) * 50).toFixed(1);
-        const py = ((clampedY + 1) * 50).toFixed(1);
-        sheenRef.current.style.setProperty('--sheen-x', `${px}%`);
-        sheenRef.current.style.setProperty('--sheen-y', `${py}%`);
-      }
-    };
-
-    const onMouseMove = (e: MouseEvent) => handleMove(e.clientX, e.clientY);
-    const onTouchMove = (e: TouchEvent) => {
-      if (e.touches.length > 0) {
-        handleMove(e.touches[0].clientX, e.touches[0].clientY);
-      }
-    };
-    const onPointerUp = () => {
-      flameStateRef.current.isDragging = false;
-    };
-    const onMouseLeave = () => {
-      if (cardRef.current) {
-        cardRef.current.style.setProperty('--tilt-x', '0deg');
-        cardRef.current.style.setProperty('--tilt-y', '0deg');
-      }
-      setIsCardTilting(false);
-    };
-
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onPointerUp);
-    window.addEventListener('touchmove', onTouchMove, { passive: true });
-    window.addEventListener('touchend', onPointerUp);
-    document.addEventListener('mouseleave', onMouseLeave);
-
-    return () => {
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onPointerUp);
-      window.removeEventListener('touchmove', onTouchMove);
-      window.removeEventListener('touchend', onPointerUp);
-      document.removeEventListener('mouseleave', onMouseLeave);
-    };
-  }, [isOpen, stepCardActive]);
-
   const spawnCelebrationParticles = useCallback(() => {
     const btn = ctaBtnRef.current;
     const layer = celebrationLayerRef.current;
@@ -536,17 +354,17 @@ export function DailyStreakModal({
     const rect = btn.getBoundingClientRect();
     const originX = rect.left + rect.width / 2;
     const originY = rect.top + rect.height / 2;
-    const colors = ['#2AABEE', '#2481CC', '#67C5FF', '#1B6FB5', '#BCE6FF', '#FFFFFF'];
+    const colors = ['#2AABEE', '#2481CC', '#67C5FF', '#1B6FB5', '#52BAF5'];
 
-    for (let i = 0; i < 34; i++) {
+    for (let i = 0; i < 28; i++) {
       const p = document.createElement('span');
       p.className = 'streak-burst-particle';
-      const angle = (Math.PI * 2 * i) / 34 + (Math.random() - 0.5) * 0.45;
-      const distance = 70 + Math.random() * 125;
+      const angle = (Math.PI * 2 * i) / 28 + (Math.random() - 0.5) * 0.45;
+      const distance = 60 + Math.random() * 110;
       const tx = Math.cos(angle) * distance;
-      const ty = Math.sin(angle) * distance - 40;
+      const ty = Math.sin(angle) * distance - 35;
       const rot = (Math.random() - 0.5) * 540;
-      const size = 5 + Math.random() * 5;
+      const size = 5 + Math.random() * 4;
 
       p.style.left = `${originX}px`;
       p.style.top = `${originY}px`;
@@ -554,7 +372,7 @@ export function DailyStreakModal({
       p.style.height = `${i % 3 === 0 ? size : size * 0.65}px`;
       p.style.borderRadius = i % 2 === 0 ? '50%' : '2px';
       p.style.backgroundColor = colors[i % colors.length];
-      p.style.boxShadow = `0 0 8px ${colors[i % colors.length]}`;
+      p.style.boxShadow = `0 0 6px ${colors[i % colors.length]}`;
       p.style.setProperty('--tx', `${tx.toFixed(1)}px`);
       p.style.setProperty('--ty', `${ty.toFixed(1)}px`);
       p.style.setProperty('--rot', `${rot.toFixed(0)}deg`);
@@ -563,7 +381,7 @@ export function DailyStreakModal({
       timersRef.current.push(
         setTimeout(() => {
           p.remove();
-        }, 900),
+        }, 850),
       );
     }
   }, []);
@@ -579,7 +397,6 @@ export function DailyStreakModal({
     if (isClaiming || hasCelebrated) return;
 
     const claimPinsSnapshot = vm.canClaim ? vm.rewardPins : 0;
-    flameStateRef.current.spinSurgeVelocity = 14.5;
     triggerShockwave();
     spawnCelebrationParticles();
     triggerHaptic('success');
@@ -619,27 +436,22 @@ export function DailyStreakModal({
       onClick={() => {
         if (!isClaiming) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0E1621]/85 backdrop-blur-md animate-modal-fade streak-modal-viewport"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-modal-fade"
     >
       <div
-        ref={cardRef}
         onClick={(e) => e.stopPropagation()}
-        className={`streak-modal-card relative w-full max-w-[376px] p-[22px] pb-6 overflow-hidden ${
-          stepCardActive ? 'step-active' : ''
-        } ${isCardTilting ? 'is-tilting' : ''}`}
+        className={`relative w-full max-w-[360px] rounded-3xl bg-tg-section p-5 pb-6 text-center shadow-2xl transition-all duration-300 ${
+          stepCardActive ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+        }`}
       >
-        <div
-          ref={sheenRef}
-          className="streak-card-sheen pointer-events-none absolute inset-0 rounded-[inherit] z-[1]"
-        />
-        <div className="streak-modal-ambient pointer-events-none absolute -top-[55px] left-1/2 -translate-x-1/2 w-[290px] h-[240px] z-0" />
+        <div className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 w-48 h-48 rounded-full bg-tg-button/10 blur-2xl" />
 
         <div className="relative z-10 flex items-center justify-between mb-1">
           <button
             type="button"
             onClick={handleReplay}
             aria-label="Replay streak animation"
-            className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-[#1E2C3A]/85 border border-[#2AABEE]/30 text-[#67C5FF] text-[11px] font-bold hover:border-[#2AABEE]/60 active:scale-95 transition-all"
+            className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-tg-secondary-bg text-tg-button text-xs font-semibold hover:opacity-90 active:scale-95 transition-all"
           >
             <RotateCcw
               className={`h-3 w-3 transition-transform duration-500 ${
@@ -654,7 +466,7 @@ export function DailyStreakModal({
             onClick={onClose}
             disabled={isClaiming}
             aria-label="Close streak modal"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#1E2C3A]/85 text-[#8E9BAE] hover:text-white transition-colors"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-tg-secondary-bg text-tg-hint hover:text-tg-text transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
@@ -662,43 +474,39 @@ export function DailyStreakModal({
 
         <div
           ref={flameStageRef}
-          aria-label="Interactive 3D Streak Flame"
-          onMouseDown={(e) => {
-            e.stopPropagation();
-            handleStagePointerDown(e.clientX, e.clientY);
-          }}
-          onTouchStart={(e) => {
-            if (e.touches.length > 0) {
-              handleStagePointerDown(e.touches[0].clientX, e.touches[0].clientY);
-            }
-          }}
-          className="streak-z-26 relative z-[3] w-full h-[156px] mx-auto mb-0.5 flex items-center justify-center cursor-grab active:cursor-grabbing touch-none select-none"
+          aria-label="Streak Flame"
+          className="relative z-10 w-full h-[136px] mx-auto flex items-center justify-center select-none"
         >
           <canvas ref={canvasRef} className="block w-full h-full" />
-          <div
-            className={`pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#0E1621]/70 border border-[#67C5FF]/20 text-[#67C5FF] text-[10.5px] font-semibold tracking-wide transition-opacity duration-300 ${
-              showDragHint ? 'opacity-90' : 'opacity-0'
-            }`}
-          >
-            <Sparkles className="h-3 w-3" />
-            <span>Drag 3D Flame</span>
-          </div>
         </div>
 
-        <div className="streak-z-18 relative z-[3] text-center mb-[18px]">
-          <div className="odometer-3d-window mx-auto" aria-label={`${vm.nextStreak} Day Streak`}>
-            <div className={`odometer-3d-drum ${stepOdometerRolled ? 'rolled' : ''}`}>
-              <span className="odometer-3d-face odometer-face-front" data-testid="odometer-from">
+        <div className="relative z-10 text-center mb-4">
+          <div
+            className="relative h-14 overflow-hidden flex items-center justify-center mx-auto"
+            aria-label={`${vm.nextStreak} Day Streak`}
+          >
+            <div
+              className={`flex flex-col transition-transform duration-700 ease-[cubic-bezier(0.2,1.2,0.3,1)] ${
+                stepOdometerRolled ? '-translate-y-1/2' : 'translate-y-0'
+              }`}
+            >
+              <span
+                data-testid="odometer-from"
+                className="h-14 flex items-center justify-center text-5xl font-black text-tg-text tabular-nums"
+              >
                 {vm.previousStreak}
               </span>
-              <span className="odometer-3d-face odometer-face-bottom" data-testid="odometer-to">
+              <span
+                data-testid="odometer-to"
+                className="h-14 flex items-center justify-center text-5xl font-black text-tg-button tabular-nums"
+              >
                 {vm.nextStreak}
               </span>
             </div>
           </div>
           <div
-            className={`streak-day-label text-[13px] font-extrabold tracking-[0.15em] uppercase text-[#2AABEE] mt-0.5 ${
-              stepLabelLit ? 'lit' : ''
+            className={`text-xs font-extrabold tracking-widest uppercase text-tg-button mt-1 transition-opacity duration-300 ${
+              stepLabelLit ? 'opacity-100' : 'opacity-60'
             }`}
           >
             DAY STREAK!
@@ -706,12 +514,14 @@ export function DailyStreakModal({
         </div>
 
         <div
-          className="streak-z-12 relative z-[3] rounded-[18px] bg-[#1E2C3A]/85 border border-[#67C5FF]/12 px-3 pt-3.5 pb-3 mb-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_8px_20px_rgba(0,0,0,0.25)]"
+          className="relative z-10 rounded-2xl bg-tg-secondary-bg p-3.5 mb-4 shadow-none"
           aria-label="Weekly Streak Progress"
         >
           <div className="relative grid grid-cols-7 items-center gap-1">
-            <div className="absolute bottom-[15px] left-[7.14%] right-[7.14%] h-1 rounded-full bg-white/10 z-[1] overflow-hidden">
-              <div className={`weekly-connector-fill h-full rounded-full ${connectorWidthClass}`} />
+            <div className="absolute bottom-[14px] left-[7.14%] right-[7.14%] h-1 rounded-full bg-tg-bg overflow-hidden">
+              <div
+                className={`weekly-connector-fill h-full rounded-full bg-tg-button ${connectorWidthClass}`}
+              />
             </div>
 
             {vm.days.map((day) => {
@@ -719,14 +529,14 @@ export function DailyStreakModal({
               const isPastDone = day.isPast && day.isCompleted;
 
               return (
-                <div key={day.date} className="relative z-[2] flex flex-col items-center gap-[7px]">
+                <div key={day.date} className="relative z-10 flex flex-col items-center gap-1.5">
                   <span
-                    className={`text-[11.5px] transition-colors duration-300 ${
+                    className={`text-[11px] transition-colors duration-200 ${
                       day.isToday
-                        ? 'text-[#2AABEE] font-extrabold'
+                        ? 'text-tg-button font-extrabold'
                         : isPastDone
-                          ? 'text-[#67C5FF] font-bold'
-                          : 'text-[#8E9BAE] font-bold'
+                          ? 'text-tg-text font-bold'
+                          : 'text-tg-hint font-medium'
                     }`}
                   >
                     {day.label}
@@ -734,14 +544,14 @@ export function DailyStreakModal({
 
                   <div
                     data-testid={`streak-day-node-${day.dayIndex}`}
-                    className={`streak-day-circle w-[33px] h-[33px] rounded-full flex items-center justify-center relative ${
+                    className={`w-8 h-8 rounded-full flex items-center justify-center relative transition-all duration-300 ${
                       day.isToday
                         ? isTodayPopped
-                          ? 'today-active'
-                          : ''
+                          ? 'bg-tg-button text-tg-button-text today-active'
+                          : 'bg-tg-bg text-tg-hint'
                         : isPastDone
-                          ? 'completed'
-                          : ''
+                          ? 'bg-tg-button text-tg-button-text'
+                          : 'bg-tg-bg text-tg-hint'
                     }`}
                   >
                     {day.isToday && <span className="streak-pulse-ring" />}
@@ -751,7 +561,7 @@ export function DailyStreakModal({
                         height={day.isToday ? 15 : 14}
                         viewBox="0 0 24 24"
                         fill="none"
-                        stroke="#FFFFFF"
+                        stroke="currentColor"
                         strokeWidth={day.isToday ? 3.2 : 3}
                         strokeLinecap="round"
                         strokeLinejoin="round"
@@ -771,16 +581,16 @@ export function DailyStreakModal({
         </div>
 
         <div
-          className={`streak-copy-block relative z-[3] text-center mb-5 ${
-            stepCopyRevealed ? 'revealed' : ''
+          className={`relative z-10 text-center mb-5 transition-all duration-300 ${
+            stepCopyRevealed ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
           }`}
         >
-          <h2 className="text-[18px] font-bold tracking-tight text-white mb-1">{vm.headline}</h2>
-          <p className="text-[13px] text-[#8E9BAE] leading-relaxed">{vm.subtitle}</p>
+          <h2 className="text-lg font-bold text-tg-text mb-1">{vm.headline}</h2>
+          <p className="text-xs text-tg-hint leading-relaxed">{vm.subtitle}</p>
 
           {vm.canClaim && vm.rewardPins > 0 && (
-            <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#2AABEE]/15 border border-[#67C5FF]/25 px-3 py-1 text-xs font-bold text-[#67C5FF]">
-              <Pins className="h-3.5 w-3.5 text-[#67C5FF]" />
+            <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-tg-button/15 px-3 py-1 text-xs font-bold text-tg-button">
+              <Pins className="h-3.5 w-3.5 text-tg-button" />
               <span>+{vm.rewardPins} Daily Streak Pins</span>
             </div>
           )}
@@ -792,7 +602,7 @@ export function DailyStreakModal({
           onClick={() => void handleContinueClick()}
           disabled={isClaiming}
           data-testid="daily-streak-continue-btn"
-          className="streak-z-16 btn-streak-shimmer relative z-[3] overflow-hidden w-full h-[50px] rounded-[14px] bg-gradient-to-br from-[#2481CC] to-[#2AABEE] text-white text-[15px] font-bold tracking-[-0.01em] inline-flex items-center justify-center gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_10px_24px_rgba(36,129,204,0.42)] hover:brightness-105 active:scale-[0.96] transition-all disabled:opacity-75"
+          className="relative z-10 w-full h-12 rounded-xl bg-tg-button text-tg-button-text text-sm font-bold shadow-none hover:opacity-95 active:scale-[0.98] transition-all disabled:opacity-75 inline-flex items-center justify-center gap-2"
         >
           <span>
             {hasCelebrated
