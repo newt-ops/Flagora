@@ -7,6 +7,8 @@
     "build": "pnpm -r run build",
     "build:api": "pnpm --filter @flagora/core build && pnpm --filter @flagora/api build",
     "build:mini-app": "pnpm --filter @flagora/core build && pnpm --filter @flagora/mini-app build",
+    "build:server": "pnpm run build:api",
+    "build:web": "pnpm run build:mini-app",
     "start": "pnpm --filter @flagora/api start",
     "test": "pnpm -r test",
     "lint": "eslint .",
