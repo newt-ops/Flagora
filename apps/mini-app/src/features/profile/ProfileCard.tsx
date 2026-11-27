@@ -318,7 +318,7 @@ export function ProfileCard({
               triggerHaptic('success');
               onOpenStreakModal();
             }}
-            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-tg-secondary-bg px-3 text-xs font-semibold text-tg-button transition-opacity hover:opacity-90 active:scale-[0.99]"
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-tg-secondary-bg border border-tg-button/25 px-3 text-xs font-semibold text-tg-button transition-opacity hover:opacity-90 active:scale-[0.99]"
           >
             <Flame className="h-3.5 w-3.5" />
             <span>Test Streak Modal</span>
