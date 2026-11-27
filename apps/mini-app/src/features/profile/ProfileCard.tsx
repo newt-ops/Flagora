@@ -293,34 +293,36 @@ export function ProfileCard({
         </div>
       </div>
 
-      <div
-        role={onOpenStreakModal ? 'button' : undefined}
-        tabIndex={onOpenStreakModal ? 0 : undefined}
-        onClick={onOpenStreakModal}
-        onKeyDown={(e) => {
-          if (onOpenStreakModal && (e.key === 'Enter' || e.key === ' ')) {
-            onOpenStreakModal();
-          }
-        }}
-        className={`flex w-full items-center justify-between rounded-2xl bg-tg-section p-4 shadow-none ${
-          onOpenStreakModal
-            ? 'cursor-pointer transition-opacity hover:opacity-95 active:scale-[0.99]'
-            : ''
-        }`}
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-tg-secondary-bg text-tg-button">
-            <Flame className="h-5 w-5" />
+      <div className="flex w-full flex-col gap-3 rounded-2xl bg-tg-section p-4 shadow-none">
+        <div className="flex w-full items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-tg-secondary-bg text-tg-button">
+              <Flame className="h-5 w-5" />
+            </div>
+            <div className="text-left min-w-0">
+              <p className="text-sm font-semibold text-tg-text truncate">{streakInfo.title}</p>
+              <p className="text-xs text-tg-hint truncate">{streakInfo.subtitle}</p>
+            </div>
           </div>
-          <div className="text-left min-w-0">
-            <p className="text-sm font-semibold text-tg-text truncate">{streakInfo.title}</p>
-            <p className="text-xs text-tg-hint truncate">{streakInfo.subtitle}</p>
-          </div>
+          {streakInfo.isActive && (
+            <span className="shrink-0 rounded-full bg-tg-secondary-bg px-2.5 py-0.5 text-xs font-semibold text-tg-button">
+              Active
+            </span>
+          )}
         </div>
-        {streakInfo.isActive && (
-          <span className="shrink-0 rounded-full bg-tg-secondary-bg px-2.5 py-0.5 text-xs font-semibold text-tg-button">
-            Active
-          </span>
+        {onOpenStreakModal && (
+          <button
+            type="button"
+            data-testid="test-streak-modal-btn"
+            onClick={() => {
+              triggerHaptic('success');
+              onOpenStreakModal();
+            }}
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-tg-secondary-bg px-3 text-xs font-semibold text-tg-button transition-opacity hover:opacity-90 active:scale-[0.99]"
+          >
+            <Flame className="h-3.5 w-3.5" />
+            <span>Test Streak Modal</span>
+          </button>
         )}
       </div>
 

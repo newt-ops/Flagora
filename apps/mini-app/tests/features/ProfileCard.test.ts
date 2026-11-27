@@ -148,4 +148,22 @@ describe('ProfileCard UI Rendering (Apple Human Interface)', () => {
     assert.ok(html.includes('Copy Link'));
     assert.ok(html.includes('Share Link'));
   });
+
+  it('renders Test Streak Modal button when onOpenStreakModal handler is provided', () => {
+    const htmlWithHandler = renderToStaticMarkup(
+      React.createElement(ProfileCard, {
+        profile: dummyProfile,
+        onOpenStreakModal: () => undefined,
+      }),
+    );
+    assert.ok(htmlWithHandler.includes('data-testid="test-streak-modal-btn"'));
+    assert.ok(htmlWithHandler.includes('Test Streak Modal'));
+
+    const htmlWithoutHandler = renderToStaticMarkup(
+      React.createElement(ProfileCard, {
+        profile: dummyProfile,
+      }),
+    );
+    assert.equal(htmlWithoutHandler.includes('test-streak-modal-btn'), false);
+  });
 });
