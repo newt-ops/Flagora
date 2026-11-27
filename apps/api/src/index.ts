@@ -99,6 +99,7 @@ import {
   registerReferralSignup,
 } from './modules/referral/referralService.js';
 import { proRouter } from './modules/pro/proRoutes.js';
+import { createSystemRouter, notFoundHandler } from './routes/systemRoutes.js';
 
 dotenv.config();
 
@@ -180,9 +181,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.get('/health', (_req, res) => {
-  res.status(200).json({ status: 'ok' });
-});
+app.use(createSystemRouter());
 
 async function bootstrap() {
   let db;
@@ -1242,6 +1241,8 @@ async function bootstrap() {
       res.status(500).json({ ok: false, error: message });
     }
   });
+
+  app.use(notFoundHandler);
 
   app.use(
     (err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
