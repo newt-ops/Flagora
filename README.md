@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Flagora"><img src="https://img.shields.io/badge/version-2.2.0-blue.svg?style=flat-square" alt="Version 2.2.0"></a>
+  <a href="https://github.com/Flagora"><img src="https://img.shields.io/badge/version-2.3.0-blue.svg?style=flat-square" alt="Version 2.3.0"></a>
   <a href="https://core.telegram.org/bots/webapps"><img src="https://img.shields.io/badge/Telegram-Mini%20App-0088cc.svg?style=flat-square&logo=telegram" alt="Telegram Mini App"></a>
   <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-18.x-61dafb.svg?style=flat-square&logo=react" alt="React 18"></a>
   <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-20%2B-339933.svg?style=flat-square&logo=node.js" alt="Node.js 20+"></a>
@@ -56,10 +56,10 @@ Engineered with a server-authoritative backend, real-time WebSockets, and an App
 ```
 flagora/
 ├── apps/
-│   ├── web/               # Telegram Mini App Frontend (React 18 + Vite + Tailwind CSS)
-│   └── server/            # Backend REST API, Bot & WebSockets (Node.js + Express + Socket.IO)
+│   ├── mini-app/          # Telegram Mini App Frontend (React 19 + Vite + Tailwind CSS)
+│   └── api/               # Backend REST API, Bot & WebSockets (Node.js + Express + Socket.IO)
 ├── packages/
-│   └── shared/            # Shared TypeScript contracts, scoring models & flag datasets
+│   └── core/              # Unified contracts, scoring/streak logic & flag dataset (@flagora/core)
 ├── package.json           # Monorepo root workspace configuration
 └── pnpm-workspace.yaml    # Workspace definition
 ```
@@ -99,7 +99,7 @@ pnpm install
 
 ### Environment Configuration
 
-Create a `.env` file in `apps/server/`:
+Create a `.env` file in `apps/api/`:
 
 ```env
 PORT=3001
@@ -112,7 +112,7 @@ REDIS_URL=redis://localhost:6379
 SESSION_SECRET=your_secure_random_session_secret
 ```
 
-Create a `.env` file in `apps/web/`:
+Create a `.env` file in `apps/mini-app/`:
 
 ```env
 VITE_API_URL=http://localhost:3001
@@ -130,11 +130,11 @@ pnpm dev
 Or run services individually:
 
 ```bash
-# Start backend server (http://localhost:3001)
-pnpm --filter @flagora/server dev
+# Start backend API server (http://localhost:3001)
+pnpm --filter @flagora/api dev
 
-# Start web client (http://localhost:5173)
-pnpm --filter @flagora/web dev
+# Start mini-app client (http://localhost:5173)
+pnpm --filter @flagora/mini-app dev
 ```
 
 ### Browser Testing Mode
@@ -161,7 +161,7 @@ http://localhost:5173/?browser=true&name=PlayerOne&userId=1001
 pnpm build
 ```
 
-This compiles `@flagora/shared`, type-checks `@flagora/server`, and creates the production bundle for `@flagora/web` in `apps/web/dist`.
+This compiles `@flagora/core`, type-checks `@flagora/api`, and creates the production bundle for `@flagora/mini-app` in `apps/mini-app/dist`.
 
 ### Testing
 
@@ -188,8 +188,8 @@ pnpm format:fix
 
 ## Deployment Overview
 
-- **Web Frontend**: Deploy `apps/web/dist` as a Single Page Application to [Vercel](https://vercel.com) or [Cloudflare Pages]. The repository includes a preconfigured [vercel.json](vercel.json).
-- **Backend API & Bot**: Deploy `apps/server` as a web service on [Render](https://render.com), [Railway](https://railway.app), or Docker containers.
+- **Mini App Frontend**: Deploy `apps/mini-app/dist` as a Single Page Application to [Vercel](https://vercel.com) or [Cloudflare Pages]. The repository includes a preconfigured [vercel.json](vercel.json).
+- **Backend API & Bot**: Deploy `apps/api` as a web service on [Render](https://render.com), [Railway](https://railway.app), or Docker containers.
 
 ---
 

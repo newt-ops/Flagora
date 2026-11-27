@@ -1,0 +1,5 @@
+{
+  "buildCommand": "pnpm --filter @flagora/core build && pnpm run build",
+  "outputDirectory": "dist",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}

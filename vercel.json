@@ -1,6 +1,6 @@
 {
   "framework": "vite",
-  "buildCommand": "pnpm --filter @flagora/shared build && pnpm --filter @flagora/web build",
-  "outputDirectory": "apps/web/dist",
+  "buildCommand": "pnpm --filter @flagora/core build && pnpm --filter @flagora/mini-app build",
+  "outputDirectory": "apps/mini-app/dist",
   "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
 }

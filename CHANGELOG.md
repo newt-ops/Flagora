@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.3.0] - 2026-11-27
+
+### 🔥 Daily Streak Modal, Weekly Ignition Choreography & Workspace Modernization
+
+Flagora v2.3 introduces a Duolingo-inspired Daily Streak Continue modal popup with a 5-step ignition sequence, 3D cylindrical mechanical odometer, and celebratory reward claiming, accompanied by a clean, modern monorepo reorganization and domain workspace architecture.
+
+### Key Features & Capabilities
+
+#### 🔥 Duolingo-Style Daily Streak Continue Modal (`DailyStreakModal`)
+
+- **5-Step Ignition Choreography**:
+  - Smooth sequenced state progression: `portal_open` → `flame_rise` → `odometer_spin` → `counter_settle` → `reward_burst`.
+  - Radiant backdrop aura with energetic particle bursts and glowing ambient embers.
+- **Mechanical 3D Cylindrical Drum Odometer**:
+  - Rotating drum counter that transitions numbers (e.g. 7 → 8) with natural physics, easing, and depth perspective.
+- **Weekly Streak Progress Indicator**:
+  - 7-day cyclical tracker (`M`, `T`, `W`, `T`, `F`, `S`, `S`) displaying completed days, active glow on today's milestone, and energetic pulse indicators.
+- **Celebratory Reward Claiming**:
+  - 10-pin daily claim bonus with haptic feedback vibrations and celebratory burst particles.
+  - Server-authoritative daily claim endpoint (`POST /api/streak/claim`) with idempotency guarantees, pin rewards, and persistent weekly streak history in MongoDB.
+
+#### 🏗️ Monorepo Reorganization & Architecture Modernization
+
+- **Unified Domain Workspace Structure**:
+  - `packages/core` (`@flagora/core`): Shared domain contracts, flag catalog, scoring logic, and streak algorithms.
+  - `apps/api` (`@flagora/api`): Node.js + Express REST API, Telegram bot services, and Socket.IO real-time multiplayer.
+  - `apps/mini-app` (`@flagora/mini-app`): Telegram Mini App frontend built on React 19, Vite, and Tailwind CSS.
+- **Standardized Test Organization**:
+  - Isolated test suites moved into dedicated top-level `tests/` directories across all packages (`apps/api/tests/`, `apps/mini-app/tests/`).
+- **Clean Configuration & Deployment**:
+  - Modernized deployment manifests for Render (`render.yaml`) and Vercel (`vercel.json`).
+  - Seamless environment synchronization (`apps/api/.env`, `apps/mini-app/.env`).
+
+---
+
 ## [2.2.0] - 2026-10-27
 
 ### 🌟 Alive Animated UI, Fantasy World Map & Custom Group Lobbies

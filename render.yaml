@@ -1,9 +1,9 @@
 services:
   - type: web
-    name: flagora-server
+    name: flagora-api
     runtime: node
     plan: free
-    buildCommand: pnpm install --no-frozen-lockfile && pnpm build:server
+    buildCommand: pnpm install --no-frozen-lockfile && pnpm build:api
     startCommand: pnpm start
     healthCheckPath: /health
     envVars:

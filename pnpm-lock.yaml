@@ -29,11 +29,11 @@ importers:
         specifier: ^8.25.0
         version: 8.69.0(eslint@9.39.5(jiti@1.21.7)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@5.9.3)
 
-  apps/server:
+  apps/api:
     dependencies:
-      '@flagora/shared':
+      '@flagora/core':
         specifier: workspace:*
-        version: link:../../packages/shared
+        version: link:../../packages/core
       '@socket.io/redis-adapter':
         specifier: ^8.3.0
         version: 8.3.0(socket.io-adapter@2.5.8(supports-color@7.2.0))(supports-color@7.2.0)
@@ -93,11 +93,11 @@ importers:
         specifier: ^5.8.2
         version: 5.9.3
 
-  apps/web:
+  apps/mini-app:
     dependencies:
-      '@flagora/shared':
+      '@flagora/core':
         specifier: workspace:*
-        version: link:../../packages/shared
+        version: link:../../packages/core
       '@hugeicons/core-free-icons':
         specifier: ^4.3.5
         version: 4.3.5
@@ -166,7 +166,7 @@ importers:
         specifier: ^6.2.0
         version: 6.4.3(@types/node@22.20.1)(jiti@1.21.7)(tsx@4.23.13)
 
-  packages/shared: {}
+  packages/core: {}
 
 packages:
   '@alloc/quick-lru@5.3.0':

@@ -1,13 +1,13 @@
 {
   "name": "flagora",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "scripts": {
     "dev": "pnpm --parallel -r run dev",
     "build": "pnpm -r run build",
-    "build:server": "pnpm --filter @flagora/shared build && pnpm --filter @flagora/server build",
-    "build:web": "pnpm --filter @flagora/shared build && pnpm --filter @flagora/web build",
-    "start": "pnpm --filter @flagora/server start",
+    "build:api": "pnpm --filter @flagora/core build && pnpm --filter @flagora/api build",
+    "build:mini-app": "pnpm --filter @flagora/core build && pnpm --filter @flagora/mini-app build",
+    "start": "pnpm --filter @flagora/api start",
     "test": "pnpm -r test",
     "lint": "eslint .",
     "format": "prettier --check .",

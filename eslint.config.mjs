@@ -40,7 +40,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['apps/web/src/**/*.{ts,tsx}'],
+    files: ['apps/mini-app/src/**/*.{ts,tsx}', 'apps/mini-app/tests/**/*.{ts,tsx}'],
     plugins: {
       react: reactPlugin,
     },
@@ -66,13 +66,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/web/src/components/CosmeticProtectedImage.tsx'],
-    rules: {
-      'no-restricted-syntax': 'off',
-    },
-  },
-  {
-    files: ['apps/server/src/**/*.{ts,tsx}'],
+    files: ['apps/api/src/**/*.{ts,tsx}', 'apps/api/tests/**/*.{ts,tsx}'],
     languageOptions: {
       globals: {
         ...globals.node,
@@ -98,7 +92,11 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/**/src/**/*.{ts,tsx}', 'packages/**/src/**/*.{ts,tsx}'],
+    files: [
+      'apps/**/src/**/*.{ts,tsx}',
+      'apps/**/tests/**/*.{ts,tsx}',
+      'packages/**/src/**/*.{ts,tsx}',
+    ],
     plugins: {
       'custom-rules': banSourceCommentsPlugin,
     },
