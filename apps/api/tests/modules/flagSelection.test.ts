@@ -1,7 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { COUNTRIES, DEFAULT_RUN_TIER_MIX, type CountryFlag } from '@flagora/core';
-import { selectRunFlags, generateChoices } from '../../src/modules/game/flagSelection.js';
+import {
+  selectRunFlags,
+  selectContinentRunFlags,
+  generateChoices,
+} from '../../src/modules/game/flagSelection.js';
 
 describe('selectRunFlags', () => {
   it('selects exactly 10 flags matching the default tier mix', () => {
@@ -97,6 +101,26 @@ describe('generateChoices', () => {
 
     for (const choice of choices) {
       assert.ok(peerNames.has(choice));
+    }
+  });
+});
+
+describe('selectContinentRunFlags', () => {
+  it('strictly keeps flags and distractors inside the selected continent even if flagCount exceeds pool size', () => {
+    const { selectedFlags, flagsPool } = selectContinentRunFlags({
+      continent: 'oceania',
+      flagCount: 50,
+    });
+
+    assert.equal(selectedFlags.length, 14);
+    assert.equal(flagsPool.length, 14);
+    for (const flag of selectedFlags) {
+      assert.equal(flag.continent, 'oceania');
+      const choices = generateChoices(flag, flagsPool);
+      assert.equal(choices.length, 4);
+      for (const choice of choices) {
+        assert.ok(flagsPool.some((c) => c.name === choice));
+      }
     }
   });
 });

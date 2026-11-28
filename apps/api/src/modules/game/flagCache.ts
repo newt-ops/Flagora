@@ -7,8 +7,15 @@ let flagsByIso = new Map<string, CountryFlag>();
 let flagsByTier = new Map<number, CountryFlag[]>();
 let flagsByContinent = new Map<Continent, CountryFlag[]>();
 
+function isExcludedCountry(flag: Pick<CountryFlag, 'isoCode' | 'name'>): boolean {
+  const iso = flag.isoCode.trim().toLowerCase();
+  const name = flag.name.trim().toLowerCase();
+  return iso === 'il' || name.includes('israel');
+}
+
 function populateIndexMaps(flags: CountryFlag[]): void {
-  inMemoryFlags = [...flags];
+  const sanitizedFlags = flags.filter((f) => !isExcludedCountry(f));
+  inMemoryFlags = [...sanitizedFlags];
   flagsByIso = new Map();
   flagsByTier = new Map([
     [1, []],
@@ -18,7 +25,7 @@ function populateIndexMaps(flags: CountryFlag[]): void {
   ]);
   flagsByContinent = new Map();
 
-  for (const flag of flags) {
+  for (const flag of sanitizedFlags) {
     flagsByIso.set(flag.isoCode, flag);
     const tierList = flagsByTier.get(flag.tier) ?? [];
     tierList.push(flag);
@@ -35,6 +42,9 @@ function populateIndexMaps(flags: CountryFlag[]): void {
 export async function initFlagCache(db?: Db): Promise<CountryFlag[]> {
   if (db) {
     try {
+      await db.collection<CountryFlag>('flags').deleteMany({
+        $or: [{ isoCode: { $in: ['il', 'IL'] } }, { name: /^israel$/i }],
+      });
       const flagsFromDb = await db.collection<CountryFlag>('flags').find().toArray();
       if (flagsFromDb.length > 0) {
         populateIndexMaps(flagsFromDb);
@@ -55,10 +65,10 @@ export async function reloadFlagCache(db: Db): Promise<{ count: number }> {
   const flagsFromDb = await db.collection<CountryFlag>('flags').find().toArray();
   if (flagsFromDb.length > 0) {
     populateIndexMaps(flagsFromDb);
-    return { count: flagsFromDb.length };
+    return { count: inMemoryFlags!.length };
   }
   populateIndexMaps(COUNTRIES);
-  return { count: COUNTRIES.length };
+  return { count: inMemoryFlags!.length };
 }
 
 export function getCachedFlags(): CountryFlag[] {
@@ -68,14 +78,16 @@ export function getCachedFlags(): CountryFlag[] {
   return inMemoryFlags!;
 }
 
-export function getCachedFlagsByContinent(continent?: Continent): CountryFlag[] {
-  if (!continent || continent === 'world') {
+export function getCachedFlagsByContinent(continent?: Continent | string): CountryFlag[] {
+  const normalized =
+    typeof continent === 'string' ? (continent.trim().toLowerCase() as Continent) : undefined;
+  if (!normalized || normalized === 'world') {
     return getCachedFlags();
   }
   if (!inMemoryFlags) {
     populateIndexMaps(COUNTRIES);
   }
-  return flagsByContinent.get(continent) ?? [];
+  return flagsByContinent.get(normalized) ?? [];
 }
 
 export function getCachedFlagsByTier(tier: number): CountryFlag[] {

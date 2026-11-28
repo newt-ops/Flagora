@@ -12,13 +12,8 @@ import type {
   PlayerProfile,
   Continent,
 } from '@flagora/core';
-import {
-  DEFAULT_RUN_TIER_MIX,
-  getUtcDateString,
-  calculateStreak,
-  mergeWeeklyStreakDays,
-} from '@flagora/core';
-import { getCachedFlags, getCachedFlagsByContinent } from '../game/flagCache.js';
+import { getUtcDateString, calculateStreak, mergeWeeklyStreakDays } from '@flagora/core';
+import { getCachedFlags } from '../game/flagCache.js';
 import {
   BattleNotFoundError,
   BattleExpiredError,
@@ -28,7 +23,7 @@ import {
   InsufficientPlayersError,
   LobbyFullError,
 } from './battleTypes.js';
-import { selectRunFlags, generateChoices } from '../game/flagSelection.js';
+import { selectContinentRunFlags, generateChoices } from '../game/flagSelection.js';
 import type { GameRun, RunFlagItem } from '../game/runTypes.js';
 import type { TypedSocketServer } from '../../realtime/socketTypes.js';
 import {
@@ -390,16 +385,18 @@ async function executeStartGroupBattle(
     throw new BattleAlreadyStartedError('Battle could not be started or already started');
   }
 
-  const countryPool = getCachedFlagsByContinent(startedBattle.continent);
   const targetCount = startedBattle.flagCount || 10;
-  const flagsPool = countryPool.length >= targetCount ? countryPool : getCachedFlags();
-  const selectedFlags = selectRunFlags(DEFAULT_RUN_TIER_MIX, [], flagsPool, targetCount);
+  const { selectedFlags, flagsPool } = selectContinentRunFlags({
+    continent: startedBattle.continent,
+    flagCount: targetCount,
+  });
+  const distractorPool = flagsPool.length >= 4 ? flagsPool : getCachedFlags();
   const runFlags: RunFlagItem[] = selectedFlags.map((country, index) => ({
     flagIndex: index,
     isoCode: country.isoCode,
     name: country.name,
     tier: country.tier,
-    choices: generateChoices(country, flagsPool.length >= 4 ? flagsPool : getCachedFlags()),
+    choices: generateChoices(country, distractorPool),
     answered: false,
     correct: false,
   }));

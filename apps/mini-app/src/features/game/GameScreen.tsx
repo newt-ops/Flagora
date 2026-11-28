@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Timer, Zap, Award, Check, X, AlertCircle, Sparkles } from '../../components/ui/icons.js';
 import {
   calculateComboMultiplier,
+  calculateFlagPoints,
   isTier4Flag,
   getCountryByIsoCode,
   type StartRunResponse,
@@ -37,6 +38,9 @@ export function GameScreen({ run, sessionToken, onFinish }: GameScreenProps) {
 
   const startTimestampRef = useRef<number>(Date.now());
   const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const advanceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const answerQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const pendingCountRef = useRef<number>(0);
   const hasFinishedRef = useRef(false);
 
   const handleFinishRun = useCallback(async () => {
@@ -47,7 +51,11 @@ export function GameScreen({ run, sessionToken, onFinish }: GameScreenProps) {
     if (timerIntervalRef.current) {
       clearInterval(timerIntervalRef.current);
     }
+    if (advanceTimeoutRef.current) {
+      clearTimeout(advanceTimeoutRef.current);
+    }
     try {
+      await answerQueueRef.current;
       const finishResult = await finishRun({
         sessionToken,
         runId: run.runId,
@@ -100,72 +108,88 @@ export function GameScreen({ run, sessionToken, onFinish }: GameScreenProps) {
       if (timerIntervalRef.current) {
         clearInterval(timerIntervalRef.current);
       }
+      if (advanceTimeoutRef.current) {
+        clearTimeout(advanceTimeoutRef.current);
+      }
     };
   }, [run.runId, run.runDurationMs]);
 
   const currentFlag = run.flags[currentFlagIndex];
 
-  const handleSelectChoice = async (choiceText: string) => {
+  const handleSelectChoice = (choiceText: string) => {
     if (isSubmitting || selectedChoice !== null || timeExpired || hasFinishedRef.current) {
       return;
     }
 
+    const flagAtSubmit = currentFlag;
+    const submittedFlagIndex = currentFlagIndex;
+    const isLastFlag = submittedFlagIndex >= run.flags.length - 1;
+    const correctCountry = flagAtSubmit ? getCountryByIsoCode(flagAtSubmit.isoCode) : undefined;
+    const correctCountryName = correctCountry?.name;
+    const isOptimisticCorrect = Boolean(
+      correctCountryName && choiceText.trim().toLowerCase() === correctCountryName.toLowerCase(),
+    );
+    const nextCombo = isOptimisticCorrect ? comboCount + 1 : 0;
+    const pointsThisFlag = isOptimisticCorrect
+      ? calculateFlagPoints(correctCountry?.tier ?? 1, nextCombo)
+      : 0;
+    const nextRunningTotal = runningScore + pointsThisFlag;
+    const optimisticTier4 = flagAtSubmit ? isTier4Flag(flagAtSubmit.isoCode) : false;
+
     setIsSubmitting(true);
     setSelectedChoice(choiceText);
     setSubmitError(null);
+    triggerHaptic(isOptimisticCorrect ? 'success' : 'error');
+    setRunningScore(nextRunningTotal);
+    setComboCount(nextCombo);
+    setFeedback({
+      correct: isOptimisticCorrect,
+      pointsThisFlag,
+      isTier4: optimisticTier4,
+      correctCountryName,
+    });
 
-    const correctCountry = currentFlag ? getCountryByIsoCode(currentFlag.isoCode) : undefined;
-    const correctCountryName = correctCountry?.name;
-
-    try {
-      const answerResponse = await answerRun({
-        sessionToken,
-        runId: run.runId,
-        flagIndex: currentFlagIndex,
-        selectedIsoCode: choiceText,
-      });
-
-      const isTier4 = Boolean(
-        answerResponse.isTier4 ?? (currentFlag ? isTier4Flag(currentFlag.isoCode) : false),
-      );
-
-      triggerHaptic(answerResponse.correct ? 'success' : 'error');
-      setRunningScore(answerResponse.runningTotal);
-      setComboCount(answerResponse.comboCount);
-      setFeedback({
-        correct: answerResponse.correct,
-        pointsThisFlag: answerResponse.pointsThisFlag,
-        isTier4,
-        correctCountryName,
-      });
-
-      setTimeout(() => {
-        if (hasFinishedRef.current) {
+    pendingCountRef.current += 1;
+    answerQueueRef.current = answerQueueRef.current.then(async () => {
+      try {
+        const answerResponse = await answerRun({
+          sessionToken,
+          runId: run.runId,
+          flagIndex: submittedFlagIndex,
+          selectedIsoCode: choiceText,
+        });
+        pendingCountRef.current = Math.max(0, pendingCountRef.current - 1);
+        if (pendingCountRef.current === 0 && !hasFinishedRef.current) {
+          setRunningScore(answerResponse.runningTotal);
+          setComboCount(answerResponse.comboCount);
+        }
+      } catch (error) {
+        pendingCountRef.current = Math.max(0, pendingCountRef.current - 1);
+        if (error instanceof TimeExpiredApiError) {
+          triggerHaptic('warning');
+          setTimeExpired(true);
+          void handleFinishRunRef.current();
           return;
         }
+        const msg = error instanceof Error ? error.message : 'Network error submitting answer';
+        setSubmitError(msg);
+      }
+    });
 
-        const isLastFlag = currentFlagIndex >= run.flags.length - 1;
-        if (isLastFlag) {
-          void handleFinishRunRef.current();
-        } else {
-          setCurrentFlagIndex((prev) => prev + 1);
-          setSelectedChoice(null);
-          setFeedback(null);
-          setIsSubmitting(false);
-        }
-      }, 650);
-    } catch (error) {
-      if (error instanceof TimeExpiredApiError) {
-        triggerHaptic('warning');
-        setTimeExpired(true);
-        void handleFinishRunRef.current();
+    advanceTimeoutRef.current = setTimeout(() => {
+      if (hasFinishedRef.current) {
         return;
       }
-      setIsSubmitting(false);
-      setSelectedChoice(null);
-      const msg = error instanceof Error ? error.message : 'Network error submitting answer';
-      setSubmitError(msg);
-    }
+
+      if (isLastFlag) {
+        void handleFinishRunRef.current();
+      } else {
+        setCurrentFlagIndex((prev) => prev + 1);
+        setSelectedChoice(null);
+        setFeedback(null);
+        setIsSubmitting(false);
+      }
+    }, 360);
   };
 
   const timerSeconds = Math.ceil(timeLeftMs / 1000);

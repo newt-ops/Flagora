@@ -149,4 +149,28 @@ describe('Phase 9 Prompt 02: Selective Caching', () => {
     assert.equal(freshRead.pins, 777);
     assert.equal(freshRead.bestScore, 9999);
   });
+
+  it('purges Israel (il) from MongoDB flags collection and cache on initFlagCache and seedFlags', async () => {
+    await db.collection<CountryFlag>('flags').insertOne({
+      isoCode: 'il',
+      name: 'Israel',
+      tier: 1,
+      continent: 'asia',
+    });
+
+    await initFlagCache(db);
+    assert.equal(getCachedFlagByIso('il'), undefined);
+    const remainingAfterInit = await db.collection<CountryFlag>('flags').findOne({ isoCode: 'il' });
+    assert.equal(remainingAfterInit, null);
+
+    await db.collection<CountryFlag>('flags').insertOne({
+      isoCode: 'il',
+      name: 'Israel',
+      tier: 1,
+      continent: 'asia',
+    });
+    const seedRes = await seedFlags(db);
+    assert.ok(seedRes.deleted >= 1);
+    assert.equal(getCachedFlagByIso('il'), undefined);
+  });
 });

@@ -402,7 +402,7 @@ async function bootstrap() {
   app.post(
     '/api/runs/:id/answer',
     sessionMiddleware,
-    rateLimit({ endpoint: 'run_answer', limit: 60, windowSeconds: 60 }),
+    rateLimit({ endpoint: 'run_answer', limit: 150, windowSeconds: 60 }),
     async (req: AuthenticatedSessionRequest, res) => {
       try {
         const telegramUserId = req.sessionUser?.telegramUserId;

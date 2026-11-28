@@ -5,6 +5,7 @@ import { reloadFlagCache } from './flagCache.js';
 export interface SeedResult {
   upserted: number;
   matched: number;
+  deleted: number;
   total: number;
 }
 
@@ -12,6 +13,11 @@ export async function seedFlags(db: Db): Promise<SeedResult> {
   const collection = db.collection<CountryFlag>('flags');
   await collection.createIndex({ isoCode: 1 }, { unique: true });
   await collection.createIndex({ tier: 1 });
+
+  const allowedIsoCodes = COUNTRIES.map((flag) => flag.isoCode);
+  const deleteResult = await collection.deleteMany({
+    isoCode: { $nin: allowedIsoCodes },
+  });
 
   const operations = COUNTRIES.map((flag) => ({
     updateOne: {
@@ -28,6 +34,7 @@ export async function seedFlags(db: Db): Promise<SeedResult> {
   return {
     upserted: result.upsertedCount,
     matched: result.matchedCount,
+    deleted: deleteResult.deletedCount,
     total,
   };
 }

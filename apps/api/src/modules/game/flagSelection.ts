@@ -141,19 +141,31 @@ export function generateChoices(
   return shuffleArray(choices);
 }
 
+export function selectContinentRunFlags(options?: {
+  continent?: Continent;
+  flagCount?: number;
+  excludeIsoCodes?: string[];
+  pinnedIsoCodes?: string[];
+}): { selectedFlags: CountryFlag[]; flagsPool: CountryFlag[] } {
+  const pool = getCachedFlagsByContinent(options?.continent);
+  const flagsPool = pool.length > 0 ? pool : getCachedFlags();
+  const requestedCount = options?.flagCount ?? 10;
+  const effectiveCount = Math.min(requestedCount, flagsPool.length);
+  const selectedFlags = selectRunFlags(
+    DEFAULT_RUN_TIER_MIX,
+    options?.excludeIsoCodes ?? [],
+    flagsPool,
+    effectiveCount,
+    options?.pinnedIsoCodes ?? [],
+  );
+  return { selectedFlags, flagsPool };
+}
+
 export function selectFlagsForRun(options?: {
   continent?: Continent;
   flagCount?: number;
   excludeIsoCodes?: string[];
   pinnedIsoCodes?: string[];
 }): CountryFlag[] {
-  const pool = getCachedFlagsByContinent(options?.continent);
-  const targetCount = options?.flagCount ?? 10;
-  return selectRunFlags(
-    DEFAULT_RUN_TIER_MIX,
-    options?.excludeIsoCodes ?? [],
-    pool.length >= targetCount ? pool : getCachedFlags(),
-    targetCount,
-    options?.pinnedIsoCodes ?? [],
-  );
+  return selectContinentRunFlags(options).selectedFlags;
 }

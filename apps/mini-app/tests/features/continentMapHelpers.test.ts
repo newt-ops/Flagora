@@ -47,9 +47,23 @@ describe('continentMapHelpers', () => {
       assert.equal(getContinentFromGeoId('598'), 'oceania');
     });
 
-    it('excludes Antarctica from americas and returns null', () => {
+    it('excludes Antarctica and Israel from continent mapping', () => {
       assert.equal(getContinentFromGeoId('010'), null);
       assert.equal(getContinentFromGeoId(10), null);
+      assert.equal(getContinentFromGeoId('376'), null);
+      assert.equal(getContinentFromGeoId(376), null);
+    });
+
+    it('maps Middle East, Caucasus, Africa, and Central America geo IDs accurately', () => {
+      assert.equal(getContinentFromGeoId('275'), 'asia');
+      assert.equal(getContinentFromGeoId('784'), 'asia');
+      assert.equal(getContinentFromGeoId('268'), 'asia');
+      assert.equal(getContinentFromGeoId('051'), 'asia');
+      assert.equal(getContinentFromGeoId('031'), 'asia');
+      assert.equal(getContinentFromGeoId('188'), 'americas');
+      assert.equal(getContinentFromGeoId('044'), 'americas');
+      assert.equal(getContinentFromGeoId('232'), 'africa');
+      assert.equal(getContinentFromGeoId('226'), 'africa');
     });
 
     it('returns null for unknown or invalid IDs', () => {

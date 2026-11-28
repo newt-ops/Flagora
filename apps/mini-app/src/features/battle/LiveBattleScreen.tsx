@@ -15,6 +15,8 @@ import {
 } from '../../components/ui/icons.js';
 import {
   calculateComboMultiplier,
+  calculateFlagPoints,
+  getCountryByIsoCode,
   isTier4Flag,
   type BattleStartPayload,
   type OpponentProgressPayload,
@@ -65,6 +67,9 @@ export function LiveBattleScreen({
 
   const startTimestampRef = useRef<number>(Date.now());
   const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const advanceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const submitQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const pendingCountRef = useRef<number>(0);
 
   useEffect(() => {
     const startedAtTime = new Date(battleStart.startedAt).getTime();
@@ -88,6 +93,9 @@ export function LiveBattleScreen({
       if (timerIntervalRef.current) {
         clearInterval(timerIntervalRef.current);
       }
+      if (advanceTimeoutRef.current) {
+        clearTimeout(advanceTimeoutRef.current);
+      }
     };
   }, [battleStart.runDurationMs, battleStart.startedAt]);
 
@@ -100,50 +108,62 @@ export function LiveBattleScreen({
     }
   }, [timeExpired, currentFlagIndex, battleStart.flags.length, onCheckFinished]);
 
-  const handleSelectChoice = async (choiceText: string) => {
+  const handleSelectChoice = (choiceText: string) => {
     if (isSubmitting || selectedChoice !== null || timeExpired) {
       return;
     }
 
+    const flagAtSubmit = battleStart.flags[currentFlagIndex];
+    const submittedFlagIndex = currentFlagIndex;
+    const isLastFlag = submittedFlagIndex >= battleStart.flags.length - 1;
+    const correctCountry = flagAtSubmit ? getCountryByIsoCode(flagAtSubmit.isoCode) : undefined;
+    const isOptimisticCorrect = Boolean(
+      correctCountry && choiceText.trim().toLowerCase() === correctCountry.name.toLowerCase(),
+    );
+    const nextCombo = isOptimisticCorrect ? comboCount + 1 : 0;
+    const pointsThisFlag = isOptimisticCorrect
+      ? calculateFlagPoints(correctCountry?.tier ?? 1, nextCombo)
+      : 0;
+    const nextRunningTotal = runningScore + pointsThisFlag;
+    const optimisticTier4 = flagAtSubmit ? isTier4Flag(flagAtSubmit.isoCode) : false;
+
     setIsSubmitting(true);
     setSelectedChoice(choiceText);
+    triggerHaptic(isOptimisticCorrect ? 'success' : 'error');
+    setRunningScore(nextRunningTotal);
+    setComboCount(nextCombo);
+    setFeedback({
+      correct: isOptimisticCorrect,
+      pointsThisFlag,
+      isTier4: optimisticTier4,
+    });
 
-    try {
-      const response = await onSubmitAnswer(currentFlagIndex, choiceText);
+    pendingCountRef.current += 1;
+    submitQueueRef.current = submitQueueRef.current.then(async () => {
+      try {
+        const response = await onSubmitAnswer(submittedFlagIndex, choiceText);
+        pendingCountRef.current = Math.max(0, pendingCountRef.current - 1);
 
-      if (response.success && response.result) {
-        const res = response.result;
-        const currentFlag = battleStart.flags[currentFlagIndex];
-        const isTier4 = Boolean(
-          (res as { isTier4?: boolean }).isTier4 ??
-          (currentFlag ? isTier4Flag(currentFlag.isoCode) : false),
-        );
-        triggerHaptic(res.correct ? 'success' : 'error');
-        setRunningScore(res.runningTotal);
-        setComboCount(res.comboCount);
-        setFeedback({
-          correct: res.correct,
-          pointsThisFlag: res.pointsThisFlag,
-          isTier4,
-        });
-      } else if (response.timeExpired) {
-        triggerHaptic('warning');
-        setTimeExpired(true);
-      }
-
-      setTimeout(() => {
-        const isLastFlag = currentFlagIndex >= battleStart.flags.length - 1;
-        if (!isLastFlag) {
-          setCurrentFlagIndex((prev) => prev + 1);
-          setSelectedChoice(null);
-          setFeedback(null);
-          setIsSubmitting(false);
+        if (response.success && response.result && pendingCountRef.current === 0) {
+          setRunningScore(response.result.runningTotal);
+          setComboCount(response.result.comboCount);
+        } else if (response.timeExpired) {
+          triggerHaptic('warning');
+          setTimeExpired(true);
         }
-      }, 550);
-    } catch {
-      setIsSubmitting(false);
-      setSelectedChoice(null);
-    }
+      } catch {
+        pendingCountRef.current = Math.max(0, pendingCountRef.current - 1);
+      }
+    });
+
+    advanceTimeoutRef.current = setTimeout(() => {
+      if (!isLastFlag) {
+        setCurrentFlagIndex((prev) => prev + 1);
+        setSelectedChoice(null);
+        setFeedback(null);
+        setIsSubmitting(false);
+      }
+    }, 360);
   };
 
   const currentFlag = battleStart.flags[currentFlagIndex];

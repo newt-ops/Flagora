@@ -506,12 +506,6 @@
         },
         {
           "type": "Polygon",
-          "arcs": [[325, 326, 327, 328, 329, 330, 331]],
-          "id": "376",
-          "properties": { "name": "Israel" }
-        },
-        {
-          "type": "Polygon",
           "arcs": [[-331, 332, 333]],
           "id": "422",
           "properties": { "name": "Lebanon" }

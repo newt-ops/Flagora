@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Continent } from '@flagora/core';
-import { CONTINENT_LABELS } from '@flagora/core';
+import { CONTINENT_LABELS, getCountriesByContinent } from '@flagora/core';
 import { ArrowLeft, RotateCcw, X, Check, User } from '../../components/ui/icons.js';
 import { ContinentMap } from './ContinentMap.js';
 import { getContinentAtlasMeta } from './continentMapHelpers.js';
@@ -369,7 +369,14 @@ interface FlagCountStepProps {
 
 export function FlagCountStep({ continent, flagCount, onChangeFlagCount }: FlagCountStepProps) {
   const atlasMeta = getContinentAtlasMeta(continent);
-  const fannedCount = getFannedDeckCount(flagCount);
+  const availableCount = getCountriesByContinent(continent).length;
+  const effectiveMax = Math.max(FLAG_COUNT_MIN, Math.min(FLAG_COUNT_MAX, availableCount));
+  const clampedFlagCount = Math.min(flagCount, effectiveMax);
+  const fannedCount = getFannedDeckCount(clampedFlagCount);
+  const tickValues = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50].filter((v) => v <= effectiveMax);
+  if (effectiveMax > (tickValues[tickValues.length - 1] ?? 0)) {
+    tickValues.push(effectiveMax);
+  }
 
   return (
     <section aria-label="Number of Flags">
@@ -379,7 +386,8 @@ export function FlagCountStep({ continent, flagCount, onChangeFlagCount }: FlagC
         </h3>
         <p className="text-xs text-tg-hint mt-0.5">
           Set your round deck size for{' '}
-          <span className="font-semibold text-tg-button">{CONTINENT_LABELS[continent]}</span>.
+          <span className="font-semibold text-tg-button">{CONTINENT_LABELS[continent]}</span>
+          {effectiveMax < FLAG_COUNT_MAX ? ` (up to ${effectiveMax})` : ''}.
         </p>
       </div>
 
@@ -397,44 +405,46 @@ export function FlagCountStep({ continent, flagCount, onChangeFlagCount }: FlagC
 
         <div className="flex items-baseline gap-2">
           <span
-            key={flagCount}
+            key={clampedFlagCount}
             className="text-[42px] font-extrabold leading-none tracking-tight text-tg-text tabular-nums animate-scale-pop"
           >
-            {flagCount}
+            {clampedFlagCount}
           </span>
           <span className="text-xs font-bold uppercase tracking-wider text-tg-hint">Flags</span>
         </div>
 
         <div className="mt-2 inline-flex items-center px-3 py-1 rounded-full bg-tg-button/15 text-tg-button text-[11px] font-semibold">
-          {getFlagTierInfo(flagCount)}
+          {getFlagTierInfo(clampedFlagCount)}
         </div>
       </div>
 
       <CalibratedScrubber
         label="Number of Flags"
         minLabel="5 Flags"
-        maxLabel="50 Flags"
+        maxLabel={`${effectiveMax} Flags`}
         min={FLAG_COUNT_MIN}
-        max={FLAG_COUNT_MAX}
+        max={effectiveMax}
         step={FLAG_COUNT_STEP}
-        value={flagCount}
-        majorValues={[10, 20, 30, 50]}
-        tickValues={[5, 10, 15, 20, 25, 30, 35, 40, 45, 50]}
+        value={clampedFlagCount}
+        majorValues={[10, 20, 30, effectiveMax]}
+        tickValues={tickValues}
         onChange={onChangeFlagCount}
       />
 
       <div className="grid grid-cols-2 gap-2">
         {FLAG_PRESET_OPTIONS.map((option) => {
-          const isActive = flagCount === option.value;
+          const isUnavailable = option.value > effectiveMax;
+          const isActive = clampedFlagCount === option.value && !isUnavailable;
           return (
             <button
               key={option.value}
               type="button"
+              disabled={isUnavailable}
               onClick={() => {
                 triggerSelectionHaptic();
                 onChangeFlagCount(option.value);
               }}
-              className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all active:scale-95 ${
+              className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all active:scale-95 disabled:opacity-40 disabled:pointer-events-none ${
                 isActive
                   ? 'bg-tg-button/15 ring-2 ring-tg-button/55'
                   : 'bg-tg-secondary-bg hover:bg-tg-secondary-bg/80'
@@ -442,7 +452,9 @@ export function FlagCountStep({ continent, flagCount, onChangeFlagCount }: FlagC
             >
               <div>
                 <div className="text-xs font-bold text-tg-text">{option.label}</div>
-                <div className="text-[11px] text-tg-hint">{option.subtitle}</div>
+                <div className="text-[11px] text-tg-hint">
+                  {isUnavailable ? `Max ${effectiveMax}` : option.subtitle}
+                </div>
               </div>
               <span
                 className={`inline-flex h-5 w-5 items-center justify-center rounded-full transition-all ${

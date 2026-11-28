@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Continent } from '@flagora/core';
+import { getCountriesByContinent } from '@flagora/core';
 import { Play, ArrowRight } from '../../components/ui/icons.js';
 import { ButtonLoader } from '../../components/ui/ButtonLoader.js';
 import { AnimatedModal } from '../../components/ui/AnimatedModal.js';
@@ -60,6 +61,15 @@ export function CustomGameModal({
     triggerImpactHaptic('light');
   };
 
+  const handleChangeContinent = (nextContinent: Continent) => {
+    setContinent(nextContinent);
+    const maxForContinent = Math.max(
+      5,
+      Math.min(50, getCountriesByContinent(nextContinent).length),
+    );
+    setFlagCount((prev) => Math.min(prev, maxForContinent));
+  };
+
   const handleResetAll = () => {
     setContinent('world');
     setFlagCount(10);
@@ -76,8 +86,10 @@ export function CustomGameModal({
       goToIndex(stepIndex + 1);
       return;
     }
+    const maxForContinent = Math.max(5, Math.min(50, getCountriesByContinent(continent).length));
+    const effectiveFlagCount = Math.min(flagCount, maxForContinent);
     triggerHaptic('success');
-    onStart({ continent, flagCount, durationSeconds });
+    onStart({ continent, flagCount: effectiveFlagCount, durationSeconds });
   };
 
   const ctaLabel =
@@ -131,7 +143,7 @@ export function CustomGameModal({
 
       <div key={currentStep} className={slideAnimationClass}>
         {currentStep === 'region' && (
-          <RegionStep continent={continent} onChangeContinent={setContinent} />
+          <RegionStep continent={continent} onChangeContinent={handleChangeContinent} />
         )}
         {currentStep === 'flags' && (
           <FlagCountStep

@@ -7,7 +7,6 @@ import {
 } from '../leaderboard/leaderboardService.js';
 import { notifyChallengeCompletion } from '../../bot/telegramService.js';
 import {
-  DEFAULT_RUN_TIER_MIX,
   SCORING_CONFIG,
   calculateLevel,
   calculateAwardedXp,
@@ -25,8 +24,8 @@ import {
   type ChallengeWinner,
   type Continent,
 } from '@flagora/core';
-import { selectRunFlags, generateChoices } from './flagSelection.js';
-import { getCachedFlags, getCachedFlagsByContinent } from './flagCache.js';
+import { selectContinentRunFlags, generateChoices } from './flagSelection.js';
+import { getCachedFlags } from './flagCache.js';
 import { scoreAnswer, finalizeRun } from './runScoringService.js';
 import type { TypedSocketServer } from '../../realtime/socketTypes.js';
 import { checkAndFinalizeBattle } from '../battle/battleService.js';
@@ -65,9 +64,7 @@ export async function createRun(
   await collection.createIndex({ telegramUserId: 1, createdAt: -1 });
 
   const mode = options?.mode ?? 'practice';
-  const countryPool = getCachedFlagsByContinent(options?.continent);
   const targetCount = options?.flagCount ?? 10;
-  const flagsPool = countryPool.length >= targetCount ? countryPool : getCachedFlags();
 
   let pinnedIsoCodes: string[] = [];
   if (mode === 'practice') {
@@ -80,21 +77,25 @@ export async function createRun(
     }
   }
 
-  const flags: RunFlagItem[] =
-    options?.flags ??
-    selectRunFlags(DEFAULT_RUN_TIER_MIX, [], flagsPool, targetCount, pinnedIsoCodes).map(
-      (flag, index) => {
-        const choices = generateChoices(flag, flagsPool.length >= 4 ? flagsPool : getCachedFlags());
-        return {
-          flagIndex: index,
-          isoCode: flag.isoCode,
-          name: flag.name,
-          tier: flag.tier,
-          choices,
-          answered: false,
-        };
-      },
-    );
+  let flags: RunFlagItem[];
+  if (options?.flags) {
+    flags = options.flags;
+  } else {
+    const { selectedFlags, flagsPool } = selectContinentRunFlags({
+      continent: options?.continent,
+      flagCount: targetCount,
+      pinnedIsoCodes,
+    });
+    const distractorPool = flagsPool.length >= 4 ? flagsPool : getCachedFlags();
+    flags = selectedFlags.map((flag, index) => ({
+      flagIndex: index,
+      isoCode: flag.isoCode,
+      name: flag.name,
+      tier: flag.tier,
+      choices: generateChoices(flag, distractorPool),
+      answered: false,
+    }));
+  }
 
   const now = options?.startedAt ?? new Date();
   const runId = options?.runId ?? crypto.randomUUID();
@@ -181,8 +182,7 @@ export async function submitAnswer(
   }
 
   const flag = run.flags[flagIndex];
-  const updatedFlags = [...run.flags];
-  updatedFlags[flagIndex] = {
+  const updatedFlag: RunFlagItem = {
     ...flag,
     answered: true,
     selectedIsoCode,
@@ -196,7 +196,7 @@ export async function submitAnswer(
     { runId },
     {
       $set: {
-        flags: updatedFlags,
+        [`flags.${flagIndex}`]: updatedFlag,
         comboCount: scored.newCombo,
         maxCombo: scored.newMaxCombo,
         runningTotal: scored.newRunningTotal,
