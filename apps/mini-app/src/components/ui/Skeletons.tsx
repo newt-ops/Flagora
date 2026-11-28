@@ -50,7 +50,7 @@ export function LeaderboardSkeleton() {
       <div className="h-11 w-full rounded-xl bg-tg-secondary-bg" />
       <div className="mx-auto h-3 w-48 rounded bg-tg-secondary-bg" />
 
-      <div className="tg-section flex flex-col p-1.5 shadow-sm">
+      <div className="flex flex-col rounded-2xl bg-tg-section p-1.5 shadow-sm">
         {[1, 2, 3, 4, 5, 6].map((i) => (
           <div key={i} className="flex items-center justify-between rounded-xl px-3 py-2.5">
             <div className="flex items-center gap-2.5">

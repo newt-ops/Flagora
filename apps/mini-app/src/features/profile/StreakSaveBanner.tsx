@@ -102,7 +102,7 @@ export function StreakSaveBanner({
 
       <div
         data-testid="streak-save-banner"
-        className="flex w-full flex-col rounded-2xl bg-tg-section border border-tg-separator p-4 text-left shadow-sm"
+        className="flex w-full flex-col rounded-2xl bg-tg-section p-4 text-left shadow-sm"
       >
         <div className="flex items-start justify-between flex-wrap sm:flex-nowrap gap-3">
           <div className="flex items-start gap-3 min-w-0 flex-1">

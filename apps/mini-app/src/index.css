@@ -102,8 +102,7 @@ button:focus-visible,
 
 .tg-section {
   background-color: var(--section-bg-color);
-  border: 1px solid var(--section-separator-color);
-  border-radius: 14px;
+  border-radius: 16px;
   overflow: hidden;
 }
 

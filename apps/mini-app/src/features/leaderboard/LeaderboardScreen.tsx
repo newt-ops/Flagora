@@ -91,7 +91,7 @@ export function LeaderboardScreen({
       <p className="text-center text-xs text-tg-hint">{getLeaderboardSubtitle(mode)}</p>
 
       {isLoading && (
-        <div className="tg-section flex flex-col p-1.5 shadow-sm animate-pulse">
+        <div className="flex flex-col rounded-2xl bg-tg-section p-1.5 shadow-sm animate-pulse">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className="flex items-center justify-between rounded-xl px-3 py-2.5">
               <div className="flex items-center gap-2.5">
@@ -123,7 +123,7 @@ export function LeaderboardScreen({
 
       {!isLoading && !error && (
         <>
-          <div className="tg-section flex flex-col p-1.5 shadow-sm">
+          <div className="flex flex-col rounded-2xl bg-tg-section p-1.5 shadow-sm">
             {topEntries.length === 0 ? (
               <div className="flex flex-col items-center gap-2 p-6 text-center">
                 <Trophy className="h-8 w-8 text-tg-hint" />

@@ -141,7 +141,7 @@ export function ProfileCard({
 
   return (
     <div className="flex w-full max-w-md mx-auto flex-col gap-2.5 text-tg-text">
-      <div className="flex w-full flex-col items-center rounded-2xl bg-tg-section border border-tg-separator p-5 text-center shadow-none">
+      <div className="flex w-full flex-col items-center rounded-2xl bg-tg-section p-5 text-center shadow-none">
         <div className="relative flex h-16 w-16 items-center justify-center">
           {profile.photoUrl ? (
             <img
@@ -204,7 +204,7 @@ export function ProfileCard({
               triggerHaptic('success');
               setIsUpgradeModalOpen(true);
             }}
-            className="mt-3.5 flex items-center justify-between w-full rounded-xl bg-tg-secondary-bg border border-tg-separator p-3 text-left transition-opacity hover:opacity-90 active:scale-[0.99]"
+            className="mt-3.5 flex items-center justify-between w-full rounded-xl bg-tg-secondary-bg p-3 text-left transition-opacity hover:opacity-90 active:scale-[0.99]"
           >
             <div className="flex items-center gap-2 min-w-0">
               <VerifiedBadge className="h-4 w-4 text-[#2AABEE] shrink-0" />
@@ -223,7 +223,7 @@ export function ProfileCard({
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <div className="flex flex-col items-center rounded-2xl bg-tg-section border border-tg-separator p-3 text-center shadow-none">
+        <div className="flex flex-col items-center rounded-2xl bg-tg-section p-3 text-center shadow-none">
           <div className="flex items-center gap-1.5 text-tg-hint">
             <Pins className="h-3.5 w-3.5 text-tg-button" />
             <span className="text-[11px] font-medium uppercase tracking-wider">Pins</span>
@@ -231,7 +231,7 @@ export function ProfileCard({
           <p className="mt-1 text-lg font-bold text-tg-text">{profile.pins.toLocaleString()}</p>
         </div>
 
-        <div className="flex flex-col items-center rounded-2xl bg-tg-section border border-tg-separator p-3 text-center shadow-none">
+        <div className="flex flex-col items-center rounded-2xl bg-tg-section p-3 text-center shadow-none">
           <div className="flex items-center gap-1.5 text-tg-hint">
             <Zap className="h-3.5 w-3.5 text-tg-button" />
             <span className="text-[11px] font-medium uppercase tracking-wider">Total XP</span>
@@ -239,7 +239,7 @@ export function ProfileCard({
           <p className="mt-1 text-lg font-bold text-tg-text">{profile.xp.toLocaleString()}</p>
         </div>
 
-        <div className="flex flex-col items-center rounded-2xl bg-tg-section border border-tg-separator p-3 text-center shadow-none">
+        <div className="flex flex-col items-center rounded-2xl bg-tg-section p-3 text-center shadow-none">
           <div className="flex items-center gap-1.5 text-tg-hint">
             <Trophy className="h-3.5 w-3.5 text-tg-button" />
             <span className="text-[11px] font-medium uppercase tracking-wider">Best Score</span>
@@ -249,7 +249,7 @@ export function ProfileCard({
           </p>
         </div>
 
-        <div className="flex flex-col items-center rounded-2xl bg-tg-section border border-tg-separator p-3 text-center shadow-none">
+        <div className="flex flex-col items-center rounded-2xl bg-tg-section p-3 text-center shadow-none">
           <div className="flex items-center gap-1.5 text-tg-hint">
             <Gamepad2 className="h-3.5 w-3.5 text-tg-button" />
             <span className="text-[11px] font-medium uppercase tracking-wider">Games</span>
@@ -260,7 +260,7 @@ export function ProfileCard({
         </div>
       </div>
 
-      <div className="flex w-full flex-col gap-3 rounded-2xl bg-tg-section border border-tg-separator p-4 shadow-none">
+      <div className="flex w-full flex-col gap-3 rounded-2xl bg-tg-section p-4 shadow-none">
         <div className="flex w-full items-center justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-tg-secondary-bg text-tg-button">
@@ -285,7 +285,7 @@ export function ProfileCard({
               triggerHaptic('success');
               onOpenStreakModal();
             }}
-            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-tg-secondary-bg border border-tg-separator px-3 text-xs font-semibold text-tg-button transition-opacity hover:opacity-90 active:scale-[0.99]"
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-tg-secondary-bg px-3 text-xs font-semibold text-tg-button transition-opacity hover:opacity-90 active:scale-[0.99]"
           >
             <Flame className="h-3.5 w-3.5" />
             <span>Test Streak Modal</span>
@@ -310,7 +310,7 @@ export function ProfileCard({
         </div>
       )}
 
-      <div className="flex w-full flex-col rounded-2xl bg-tg-section border border-tg-separator p-4 text-left shadow-none">
+      <div className="flex w-full flex-col rounded-2xl bg-tg-section p-4 text-left shadow-none">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-tg-secondary-bg text-tg-button">
@@ -331,7 +331,7 @@ export function ProfileCard({
           <button
             type="button"
             onClick={() => void handleCopyReferral()}
-            className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-tg-secondary-bg border border-tg-separator px-3 text-xs font-semibold text-tg-text transition-opacity hover:opacity-90 active:scale-[0.98] min-w-0"
+            className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-tg-secondary-bg px-3 text-xs font-semibold text-tg-text transition-opacity hover:opacity-90 active:scale-[0.98] min-w-0"
           >
             {referralCopied ? (
               <>
