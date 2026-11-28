@@ -159,7 +159,10 @@ describe('DailyStreakModal helpers', () => {
     assert.ok(normalHtml.includes('Continue'));
     assert.equal(normalHtml.includes('Continue &amp; Claim'), false);
     assert.ok(normalHtml.includes('streak-connector-segment-0'));
-    assert.ok(normalHtml.includes('shrink-0'));
+    assert.ok(normalHtml.includes('flame-2d-stage'));
+    assert.ok(normalHtml.includes('odometer-2d-track'));
+    assert.ok(normalHtml.includes('sparkle-1'));
+    assert.ok(normalHtml.includes('sparkle-5'));
 
     const milestoneHtml = renderToStaticMarkup(
       React.createElement(DailyStreakModal, {

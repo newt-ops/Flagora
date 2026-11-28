@@ -15,17 +15,16 @@ export interface DailyStreakModalProps {
   onClose: () => void;
 }
 
-interface EmberParticle {
-  angle: number;
-  radius: number;
-  speedY: number;
-  spinSpeed: number;
-  swirlSpeed: number;
-  y: number;
-  maxY: number;
-  size: number;
-  color: string;
-}
+const SPARKLE_STAR_PATH =
+  'M 0 -13 C 2.2 -4.2, 4.2 -2.2, 13 0 C 4.2 2.2, 2.2 4.2, 0 13 C -2.2 4.2, -4.2 2.2, -13 0 C -4.2 -2.2, -2.2 -4.2, 0 -13 Z';
+
+const SPARKLE_POSITIONS = [
+  { className: 'sparkle-1', transform: 'translate(155, 83) scale(0.95)' },
+  { className: 'sparkle-2', transform: 'translate(64, 150) scale(1.05)' },
+  { className: 'sparkle-3', transform: 'translate(175, 167) scale(1.05)' },
+  { className: 'sparkle-4', transform: 'translate(88, 194) scale(0.9)' },
+  { className: 'sparkle-5', transform: 'translate(120, 212) scale(1.05)' },
+] as const;
 
 export function DailyStreakModal({
   isOpen,
@@ -50,26 +49,20 @@ export function DailyStreakModal({
   );
 
   const [stepCardActive, setStepCardActive] = useState(false);
+  const [stepFlameIgnited, setStepFlameIgnited] = useState(false);
   const [stepOdometerRolled, setStepOdometerRolled] = useState(false);
   const [stepLabelLit, setStepLabelLit] = useState(false);
   const [stepConnectorFilled, setStepConnectorFilled] = useState(false);
   const [stepTodayActive, setStepTodayActive] = useState(false);
   const [stepCopyRevealed, setStepCopyRevealed] = useState(false);
+  const [isCelebratingBounce, setIsCelebratingBounce] = useState(false);
   const [isClaiming, setIsClaiming] = useState(false);
   const [hasCelebrated, setHasCelebrated] = useState(false);
   const [celebratedRewardPins, setCelebratedRewardPins] = useState<number | null>(null);
 
   const ctaBtnRef = useRef<HTMLButtonElement | null>(null);
-  const flameStageRef = useRef<HTMLDivElement | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const celebrationLayerRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-
-  const flameStateRef = useRef({
-    targetScale: 0.01,
-    currentScale: 0.01,
-    shockwaveProgress: 1,
-  });
 
   const clearAllTimers = useCallback(() => {
     for (const id of timersRef.current) {
@@ -78,24 +71,19 @@ export function DailyStreakModal({
     timersRef.current = [];
   }, []);
 
-  const triggerShockwave = useCallback(() => {
-    flameStateRef.current.shockwaveProgress = 0;
-  }, []);
-
   const runChoreography = useCallback(() => {
     clearAllTimers();
 
     setStepCardActive(false);
+    setStepFlameIgnited(false);
     setStepOdometerRolled(false);
     setStepLabelLit(false);
     setStepConnectorFilled(false);
     setStepTodayActive(false);
     setStepCopyRevealed(false);
+    setIsCelebratingBounce(false);
     setHasCelebrated(false);
     setCelebratedRewardPins(null);
-
-    flameStateRef.current.targetScale = 0.01;
-    flameStateRef.current.currentScale = 0.01;
 
     timersRef.current.push(
       setTimeout(() => {
@@ -105,8 +93,7 @@ export function DailyStreakModal({
 
     timersRef.current.push(
       setTimeout(() => {
-        flameStateRef.current.targetScale = 1.0;
-        triggerShockwave();
+        setStepFlameIgnited(true);
       }, 180),
     );
 
@@ -114,27 +101,27 @@ export function DailyStreakModal({
       setTimeout(() => {
         setStepOdometerRolled(true);
         setStepLabelLit(true);
-      }, 420),
+      }, 440),
     );
 
     timersRef.current.push(
       setTimeout(() => {
         setStepConnectorFilled(true);
-      }, 680),
+      }, 720),
     );
 
     timersRef.current.push(
       setTimeout(() => {
         setStepTodayActive(true);
-      }, 920),
+      }, 1020),
     );
 
     timersRef.current.push(
       setTimeout(() => {
         setStepCopyRevealed(true);
-      }, 980),
+      }, 1080),
     );
-  }, [clearAllTimers, triggerShockwave]);
+  }, [clearAllTimers]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -157,183 +144,6 @@ export function DailyStreakModal({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, isClaiming, onClose]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const canvas = canvasRef.current;
-    const stage = flameStageRef.current;
-    if (!canvas || !stage) return;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const emberColors = ['#2AABEE', '#67C5FF', '#2481CC'];
-    const embers: EmberParticle[] = Array.from({ length: 16 }, (_, i) => ({
-      angle: Math.random() * Math.PI * 2,
-      radius: 20 + Math.random() * 40,
-      speedY: 28 + Math.random() * 38,
-      spinSpeed: (Math.random() - 0.5) * 3,
-      swirlSpeed: (Math.random() - 0.5) * 1.5,
-      y: Math.random() * 90 - 45,
-      maxY: 55 + Math.random() * 25,
-      size: 2.5 + Math.random() * 2.5,
-      color: emberColors[i % emberColors.length],
-    }));
-
-    let rafId = 0;
-    let lastTime = performance.now();
-    const startTime = lastTime;
-
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = stage.clientWidth || 320;
-      const h = stage.clientHeight || 136;
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-
-    const drawFlameTongue = (
-      cx: number,
-      cy: number,
-      width: number,
-      height: number,
-      swayX: number,
-      gradTop: string,
-      gradBottom: string,
-      alpha: number,
-    ) => {
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      const grad = ctx.createLinearGradient(cx, cy - height * 0.65, cx, cy + height * 0.35);
-      grad.addColorStop(0, gradTop);
-      grad.addColorStop(1, gradBottom);
-      ctx.fillStyle = grad;
-
-      ctx.beginPath();
-      ctx.moveTo(cx, cy + height * 0.36);
-      ctx.bezierCurveTo(
-        cx - width * 0.82,
-        cy + height * 0.32,
-        cx - width * 0.9,
-        cy - height * 0.14,
-        cx + swayX,
-        cy - height * 0.66,
-      );
-      ctx.bezierCurveTo(
-        cx + width * 0.86,
-        cy - height * 0.12,
-        cx + width * 0.82,
-        cy + height * 0.32,
-        cx,
-        cy + height * 0.36,
-      );
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    };
-
-    const renderFrame = (now: number) => {
-      const delta = Math.min((now - lastTime) / 1000, 0.05);
-      lastTime = now;
-      const elapsed = (now - startTime) / 1000;
-
-      const w = stage.clientWidth || 320;
-      const h = stage.clientHeight || 136;
-      ctx.clearRect(0, 0, w, h);
-
-      const st = flameStateRef.current;
-      st.currentScale += (st.targetScale - st.currentScale) * Math.min(1, delta * 9.5);
-
-      const cx = w / 2;
-      const cy = h / 2 + 4 + Math.sin(elapsed * 2.4) * 2.5;
-      const breathe = 1 + Math.sin(elapsed * 3.2) * 0.024;
-      const scaleX = st.currentScale * breathe;
-      const scaleY = st.currentScale * (2 - breathe);
-
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(scaleX, scaleY);
-
-      const radialGlow = ctx.createRadialGradient(0, 0, 6, 0, 0, 68);
-      radialGlow.addColorStop(0, 'rgba(42, 171, 238, 0.28)');
-      radialGlow.addColorStop(0.55, 'rgba(36, 129, 204, 0.08)');
-      radialGlow.addColorStop(1, 'rgba(36, 129, 204, 0)');
-      ctx.fillStyle = radialGlow;
-      ctx.beginPath();
-      ctx.arc(0, 0, 68, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (st.shockwaveProgress < 1) {
-        st.shockwaveProgress = Math.min(1, st.shockwaveProgress + delta * 1.8);
-        const easeOut = 1 - Math.pow(1 - st.shockwaveProgress, 3);
-        const swRx = 20 + easeOut * 54;
-        const swRy = (20 + easeOut * 54) * 0.34;
-        ctx.save();
-        ctx.strokeStyle = '#2AABEE';
-        ctx.globalAlpha = (1 - st.shockwaveProgress) * 0.65;
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.ellipse(0, 24, swRx, swRy, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      const wave1 = Math.sin(elapsed * 4.2) * 4;
-      drawFlameTongue(0, 4, 40, 108, 5 + wave1, '#67C5FF', '#1B6FB5', 0.35);
-
-      const wave2 = Math.sin(elapsed * 4.8 + 1.2) * 3.5;
-      drawFlameTongue(0, 6, 32, 94, 3 + wave2, '#67C5FF', '#2481CC', 0.9);
-
-      const wave3 = Math.sin(elapsed * 5.5 + 2.4) * 2.8;
-      drawFlameTongue(-10, 12, 18, 64, -8 + wave3, '#BCE6FF', '#2AABEE', 0.85);
-
-      const wave4 = Math.sin(elapsed * 5.1 + 3.1) * 2.2;
-      drawFlameTongue(0, 16, 16, 52, 2 + wave4, '#E0F4FF', '#67C5FF', 0.95);
-
-      for (const e of embers) {
-        e.y -= e.speedY * delta;
-        e.angle += e.swirlSpeed * delta;
-        const progress = (55 - e.y) / (55 + e.maxY);
-        const taper = Math.max(0.3, 1 - progress * 0.45);
-        const px = Math.cos(e.angle) * e.radius * taper;
-        const py = e.y;
-        const fade = progress < 0.2 ? progress / 0.2 : Math.max(0, 1 - (progress - 0.55) / 0.45);
-
-        ctx.save();
-        ctx.translate(px, py);
-        ctx.rotate(elapsed * e.spinSpeed);
-        ctx.globalAlpha = fade * 0.85;
-        ctx.fillStyle = e.color;
-        const s = e.size * (0.6 + fade * 0.5);
-        ctx.beginPath();
-        ctx.moveTo(0, -s);
-        ctx.lineTo(s * 0.75, 0);
-        ctx.lineTo(0, s);
-        ctx.lineTo(-s * 0.75, 0);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-
-        if (e.y <= -e.maxY) {
-          e.y = 44 + Math.random() * 10;
-          e.angle = Math.random() * Math.PI * 2;
-        }
-      }
-
-      ctx.restore();
-      rafId = requestAnimationFrame(renderFrame);
-    };
-
-    rafId = requestAnimationFrame(renderFrame);
-    window.addEventListener('resize', resize);
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resize);
-    };
-  }, [isOpen]);
 
   const spawnCelebrationParticles = useCallback(() => {
     const btn = ctaBtnRef.current;
@@ -379,7 +189,7 @@ export function DailyStreakModal({
     if (isClaiming || hasCelebrated) return;
 
     const claimPinsSnapshot = vm.canClaim ? vm.rewardPins : 0;
-    triggerShockwave();
+    setIsCelebratingBounce(true);
     spawnCelebrationParticles();
     triggerHaptic('success');
     setCelebratedRewardPins(claimPinsSnapshot);
@@ -405,6 +215,8 @@ export function DailyStreakModal({
 
   if (!isOpen) return null;
 
+  const digitSizeClass = vm.nextStreak >= 100 ? 'text-[28px]' : 'text-[38px]';
+
   return (
     <div
       role="dialog"
@@ -422,43 +234,60 @@ export function DailyStreakModal({
           stepCardActive ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
         }`}
       >
-        <div className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 w-48 h-48 rounded-full bg-tg-button/10 blur-2xl" />
+        <div className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 w-56 h-48 rounded-full bg-tg-button/10 blur-2xl" />
 
         <div
-          ref={flameStageRef}
-          aria-label="Streak Flame"
-          className="relative z-10 w-full h-[136px] mx-auto flex items-center justify-center select-none"
+          className={`flame-2d-stage ${stepFlameIgnited ? 'ignited' : ''} ${
+            isCelebratingBounce ? 'celebrate-bounce' : ''
+          }`}
+          aria-label={`${vm.nextStreak} Day Streak`}
         >
-          <canvas ref={canvasRef} className="block w-full h-full" />
-        </div>
-
-        <div className="relative z-10 text-center mb-4">
-          <div
-            className="relative h-14 overflow-hidden mx-auto"
-            aria-label={`${vm.nextStreak} Day Streak`}
+          <svg
+            className="w-full h-full overflow-visible"
+            viewBox="0 0 240 240"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
           >
-            <div
-              className={`flex flex-col transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                stepOdometerRolled ? '-translate-y-1/2' : 'translate-y-0'
-              }`}
-            >
-              <span
-                data-testid="odometer-from"
-                className="h-14 shrink-0 flex items-center justify-center text-5xl font-black leading-none text-tg-text tabular-nums"
-              >
+            <ellipse cx="120" cy="224" rx="40" ry="6.5" fill="rgba(42, 171, 238, 0.12)" />
+
+            <g className="flame-body-group">
+              <path
+                d="M 120 206 C 85 206, 61 179, 63 142 C 65 106, 82 62, 95 43 C 100 36, 108 37, 111 45 C 116 62, 120 83, 127 83 C 133 83, 137 67, 144 64 C 149 61, 155 63, 159 71 C 169 93, 178 119, 177 142 C 179 179, 155 206, 120 206 Z"
+                fill="#2481CC"
+              />
+              <path
+                d="M 120 192 C 97 192, 84 173, 85 147 C 86 123, 96 101, 103 91 C 107 86, 112 87, 115 93 C 119 103, 123 112, 128 111 C 132 110, 135 105, 139 106 C 143 107, 146 112, 149 120 C 153 130, 156 139, 155 147 C 156 173, 143 192, 120 192 Z"
+                fill="#BCE6FF"
+              />
+            </g>
+
+            {SPARKLE_POSITIONS.map((sparkle) => (
+              <g key={sparkle.className} transform={sparkle.transform}>
+                <path
+                  d={SPARKLE_STAR_PATH}
+                  className={`sparkle-star ${sparkle.className}`}
+                  fill="#BCE6FF"
+                />
+              </g>
+            ))}
+          </svg>
+
+          <div className="flame-number-overlay">
+            <div className={`odometer-2d-track ${stepOdometerRolled ? 'rolled' : ''}`}>
+              <span data-testid="odometer-from" className={`odometer-2d-digit ${digitSizeClass}`}>
                 {vm.previousStreak}
               </span>
-              <span
-                data-testid="odometer-to"
-                className="h-14 shrink-0 flex items-center justify-center text-5xl font-black leading-none text-tg-button tabular-nums"
-              >
+              <span data-testid="odometer-to" className={`odometer-2d-digit ${digitSizeClass}`}>
                 {vm.nextStreak}
               </span>
             </div>
           </div>
+        </div>
+
+        <div className="relative z-10 text-center mb-4">
           <div
-            className={`text-xs font-extrabold tracking-widest uppercase text-tg-button mt-1 transition-opacity duration-300 ${
-              stepLabelLit ? 'opacity-100' : 'opacity-60'
+            className={`text-xs font-extrabold tracking-[0.14em] uppercase text-tg-button transition-all duration-300 ${
+              stepLabelLit ? 'opacity-100 translate-y-0' : 'opacity-60 translate-y-1'
             }`}
           >
             DAY STREAK!
