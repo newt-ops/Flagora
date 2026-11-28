@@ -60,7 +60,7 @@ export function AnimatedModal({
       <div
         ref={cardRef}
         onClick={(e) => e.stopPropagation()}
-        className={`relative w-full ${maxWidthClass} rounded-3xl bg-tg-section shadow-2xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto animate-modal-card`}
+        className={`relative w-full ${maxWidthClass} rounded-3xl bg-tg-section border border-tg-separator shadow-2xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto animate-modal-card`}
       >
         {(title || showCloseButton) && (
           <div className="flex items-center justify-between pb-2 mb-4">

@@ -440,7 +440,7 @@ export function DailyStreakModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`relative w-full max-w-[360px] rounded-3xl bg-tg-section border border-tg-separator/50 p-5 pb-6 text-center shadow-2xl transition-all duration-300 ${
+        className={`relative w-full max-w-[360px] rounded-3xl bg-tg-section border border-tg-separator p-5 pb-6 text-center shadow-2xl transition-all duration-300 ${
           stepCardActive ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
         }`}
       >
@@ -451,7 +451,7 @@ export function DailyStreakModal({
             type="button"
             onClick={handleReplay}
             aria-label="Replay streak animation"
-            className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-tg-secondary-bg border border-tg-button/30 text-tg-button text-xs font-semibold hover:opacity-90 active:scale-95 transition-all"
+            className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-tg-secondary-bg border border-tg-separator text-tg-button text-xs font-semibold hover:opacity-90 active:scale-95 transition-all outline-none focus:outline-none"
           >
             <RotateCcw
               className={`h-3 w-3 transition-transform duration-500 ${
@@ -466,7 +466,7 @@ export function DailyStreakModal({
             onClick={onClose}
             disabled={isClaiming}
             aria-label="Close streak modal"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-tg-secondary-bg border border-tg-separator/50 text-tg-hint hover:text-tg-text transition-colors"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-tg-secondary-bg border border-tg-separator text-tg-hint hover:text-tg-text transition-colors outline-none focus:outline-none"
           >
             <X className="h-4 w-4" />
           </button>
@@ -514,11 +514,11 @@ export function DailyStreakModal({
         </div>
 
         <div
-          className="relative z-10 rounded-2xl bg-tg-secondary-bg border border-tg-separator/50 p-3.5 mb-4 shadow-none"
+          className="relative z-10 rounded-2xl bg-tg-secondary-bg border border-tg-separator p-3.5 mb-4 shadow-none"
           aria-label="Weekly Streak Progress"
         >
           <div className="relative grid grid-cols-7 items-center gap-1">
-            <div className="absolute bottom-[14px] left-[7.14%] right-[7.14%] h-1 rounded-full bg-tg-bg border border-tg-separator/30 overflow-hidden">
+            <div className="absolute bottom-[14px] left-[7.14%] right-[7.14%] h-1 rounded-full bg-tg-bg overflow-hidden">
               <div
                 className={`weekly-connector-fill h-full rounded-full bg-tg-button ${connectorWidthClass}`}
               />
@@ -547,11 +547,11 @@ export function DailyStreakModal({
                     className={`w-8 h-8 rounded-full flex items-center justify-center relative transition-all duration-300 ${
                       day.isToday
                         ? isTodayPopped
-                          ? 'bg-tg-button text-tg-button-text border border-tg-button today-active'
-                          : 'bg-tg-bg text-tg-hint border border-tg-separator/50'
+                          ? 'bg-tg-button text-tg-button-text today-active'
+                          : 'bg-tg-bg border border-tg-separator text-tg-hint'
                         : isPastDone
-                          ? 'bg-tg-button text-tg-button-text border border-tg-button'
-                          : 'bg-tg-bg text-tg-hint border border-tg-separator/50'
+                          ? 'bg-tg-button text-tg-button-text'
+                          : 'bg-tg-bg border border-tg-separator text-tg-hint'
                     }`}
                   >
                     {day.isToday && <span className="streak-pulse-ring" />}
@@ -589,7 +589,7 @@ export function DailyStreakModal({
           <p className="text-xs text-tg-hint leading-relaxed">{vm.subtitle}</p>
 
           {vm.canClaim && vm.rewardPins > 0 && (
-            <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-tg-button/15 border border-tg-button/30 px-3 py-1 text-xs font-bold text-tg-button">
+            <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-tg-button/15 px-3 py-1 text-xs font-bold text-tg-button">
               <Pins className="h-3.5 w-3.5 text-tg-button" />
               <span>+{vm.rewardPins} Daily Streak Pins</span>
             </div>

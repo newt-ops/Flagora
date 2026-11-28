@@ -93,8 +93,16 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+button:focus,
+button:focus-visible,
+[role='button']:focus,
+[role='button']:focus-visible {
+  outline: none;
+}
+
 .tg-section {
   background-color: var(--section-bg-color);
+  border: 1px solid var(--section-separator-color);
   border-radius: 14px;
   overflow: hidden;
 }

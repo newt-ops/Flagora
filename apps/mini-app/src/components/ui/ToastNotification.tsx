@@ -27,7 +27,7 @@ export function ToastNotificationItem({
     <div
       role="alert"
       onClick={() => onDismiss(id)}
-      className="pointer-events-auto cursor-pointer flex items-center gap-2.5 px-4 py-2 rounded-full bg-tg-section/95 border border-tg-secondary-bg/90 shadow-2xl shadow-black/50 backdrop-blur-2xl transition-all duration-200 active:scale-95 animate-toast-in max-w-[calc(100vw-2rem)] select-none"
+      className="pointer-events-auto cursor-pointer flex items-center gap-2.5 px-4 py-2 rounded-full bg-tg-section/95 border border-tg-separator shadow-2xl shadow-black/50 backdrop-blur-2xl transition-all duration-200 active:scale-95 animate-toast-in max-w-[calc(100vw-2rem)] select-none"
     >
       <div
         className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
