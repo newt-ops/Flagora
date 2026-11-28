@@ -115,8 +115,31 @@ export interface BattleInfoResponse {
   startedAt?: Date | string | null;
   flags?: BattleStartFlag[];
   myRunId?: string | null;
+  myAnsweredCount?: number;
+  myCurrentScore?: number;
+  myComboCount?: number;
   remainingSeconds?: number;
   continent?: Continent;
+}
+
+export interface ActiveBattleSummary {
+  battleId: string;
+  isGroupBattle: boolean;
+  status: BattleStatus;
+  isHost: boolean;
+  continent: Continent;
+  flagCount: number;
+  durationSeconds: number;
+  maxPlayers: number;
+  participantCount: number;
+  opponentDisplayName?: string | null;
+  expiresAt: Date | string;
+  startedAt?: Date | string | null;
+  createdAt: Date | string;
+}
+
+export interface ActiveBattlesResponse {
+  battles: ActiveBattleSummary[];
 }
 
 export interface JoinBattleResponse {

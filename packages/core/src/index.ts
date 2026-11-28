@@ -73,3 +73,4 @@ export * from './contracts/challenge.js';
 export * from './contracts/battle.js';
 export * from './contracts/rewards.js';
 export * from './contracts/referral.js';
+export * from './contracts/transactions.js';

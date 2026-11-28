@@ -42,7 +42,12 @@ import {
   FlagAlreadyAnsweredError,
   InvalidFlagIndexError,
 } from '../../src/modules/game/runTypes.js';
-import { createBattle, getBattleInfo, joinBattle } from '../../src/modules/battle/battleService.js';
+import {
+  createBattle,
+  getBattleInfo,
+  joinBattle,
+  getActiveBattlesForUser,
+} from '../../src/modules/battle/battleService.js';
 import {
   BattleNotFoundError,
   BattleExpiredError,
@@ -1614,6 +1619,17 @@ describe('battle invite, view, join and room presence', () => {
       const started = await startPromise;
       assert.equal(started.flags.length, 12);
       assert.equal(started.runDurationMs, 45000);
+
+      const resumeInfoBefore = await getBattleInfo(created.battleId, 910001, db);
+      assert.equal(resumeInfoBefore.status, 'in_progress');
+      assert.equal(resumeInfoBefore.flags?.length, 12);
+      assert.ok(resumeInfoBefore.startedAt);
+      assert.equal(resumeInfoBefore.myAnsweredCount, 0);
+
+      const activeWhileLive = await getActiveBattlesForUser(910001, db);
+      assert.ok(
+        activeWhileLive.some((b) => b.battleId === created.battleId && b.status === 'in_progress'),
+      );
     });
   });
 });

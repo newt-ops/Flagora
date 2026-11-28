@@ -464,6 +464,18 @@ export function BattleLobbyScreen({
                 )}
               </div>
             )}
+
+            {isChallenger &&
+              (battleInfo?.status === 'waiting' || battleInfo?.status === 'ready') &&
+              onCancelGroupLobby && (
+                <button
+                  type="button"
+                  onClick={() => setIsCancelConfirmOpen(true)}
+                  className="mt-3 flex h-10 w-full items-center justify-center rounded-xl bg-tg-secondary-bg text-xs font-bold text-tg-destructive hover:opacity-80 transition-opacity"
+                >
+                  Cancel Match
+                </button>
+              )}
           </div>
         </div>
       )}
@@ -474,10 +486,14 @@ export function BattleLobbyScreen({
           setIsCancelConfirmOpen(false);
           onCancelGroupLobby?.();
         }}
-        title="Disband Group Lobby?"
-        description="This will cancel the match and remove all joined players from the arena."
-        confirmText="Disband Lobby"
-        cancelText="Keep Lobby"
+        title={isGroup ? 'Disband Group Lobby?' : 'Cancel 1v1 Battle?'}
+        description={
+          isGroup
+            ? 'This will cancel the match and remove all joined players from the arena.'
+            : 'This will close the battle invite so nobody else can join.'
+        }
+        confirmText={isGroup ? 'Disband Lobby' : 'Cancel Battle'}
+        cancelText="Keep Open"
         variant="danger"
         iconType="error"
       />

@@ -31,6 +31,7 @@ import type { TypedSocketServer } from '../../realtime/socketTypes.js';
 import { checkAndFinalizeBattle } from '../battle/battleService.js';
 import { processReferralOnFirstRun } from '../referral/referralService.js';
 import { hasActiveSubscription } from '../pro/subscriptionService.js';
+import { recordTransaction } from '../history/transactionService.js';
 import {
   type GameRun,
   type RunFlagItem,
@@ -348,14 +349,43 @@ export async function finishRun(
     }
   }
 
+  let creditedWelcomeBonus = false;
+  const balanceBeforeReferral = newPins;
   try {
     const referralOutcome = await processReferralOnFirstRun(telegramUserId, db, redis);
     if (referralOutcome?.creditedNewPlayer) {
       newPins += 50;
+      creditedWelcomeBonus = true;
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     process.stderr.write(`Warning: Failed to process referral on first run: ${message}\n`);
+  }
+
+  if (!isLiveBattle) {
+    const modeLabel = isDaily
+      ? 'Daily Challenge'
+      : isChallenge
+        ? 'Friend Duel Run'
+        : run.mode === 'custom'
+          ? 'Custom Solo Run'
+          : 'Solo Practice Run';
+    await recordTransaction(db, {
+      txId: `run_${run.runId}_${telegramUserId}`,
+      telegramUserId,
+      category: 'run_reward',
+      pinDelta: pinsEarned,
+      balanceAfter: creditedWelcomeBonus ? balanceBeforeReferral : newPins,
+      xpDelta: xpEarned,
+      title: modeLabel,
+      subtitle: `${totalScore.toLocaleString()} pts · ${correctCount}/${run.flags.length} flags`,
+      mode: run.mode ?? 'practice',
+      score: totalScore,
+      correctCount,
+      totalFlags: run.flags.length,
+      runId: run.runId,
+      createdAt: new Date(now),
+    }).catch(() => undefined);
   }
 
   if (isChallenge && run.challengeId) {

@@ -20,7 +20,13 @@ import {
   ChallengeAlreadyAcceptedError,
   UnauthorizedChallengeAccessError,
 } from '../modules/challenge/challengeTypes.js';
-import { createBattle, getBattleInfo, joinBattle } from '../modules/battle/battleService.js';
+import {
+  createBattle,
+  getBattleInfo,
+  joinBattle,
+  getActiveBattlesForUser,
+  cancelBattle,
+} from '../modules/battle/battleService.js';
 import {
   createGroupLobby,
   joinGroupLobby,
@@ -271,6 +277,52 @@ export function createMultiplayerRoutesRouter(deps: {
         res.status(200).json(battle);
       } catch (error) {
         sendInternalError(res, error, 'Failed to create group battle');
+      }
+    },
+  );
+
+  router.get(
+    '/api/battles/active',
+    sessionMiddleware,
+    rateLimit({ endpoint: 'battles_active', limit: 60, windowSeconds: 60 }),
+    async (req: AuthenticatedSessionRequest, res) => {
+      try {
+        const telegramUserId = requireSessionUserId(req, res);
+        if (!telegramUserId) return;
+
+        const battles = await getActiveBattlesForUser(telegramUserId, db);
+        res.status(200).json({ battles });
+      } catch (error) {
+        sendInternalError(res, error, 'Failed to fetch active battles');
+      }
+    },
+  );
+
+  router.post(
+    '/api/battles/:id/cancel',
+    sessionMiddleware,
+    rateLimit({ endpoint: 'battle_cancel', limit: 30, windowSeconds: 60 }),
+    async (req: AuthenticatedSessionRequest, res) => {
+      try {
+        const telegramUserId = requireSessionUserId(req, res);
+        if (!telegramUserId) return;
+
+        const result = await cancelBattle(String(req.params.id), telegramUserId, db, io);
+        res.status(200).json(result);
+      } catch (error) {
+        if (error instanceof BattleNotFoundError) {
+          res.status(404).json({ error: 'Not found', message: error.message });
+          return;
+        }
+        if (error instanceof BattleHostRequiredError) {
+          res.status(403).json({ error: 'Forbidden', message: error.message });
+          return;
+        }
+        if (error instanceof BattleAlreadyStartedError) {
+          res.status(400).json({ error: 'Battle already started', message: error.message });
+          return;
+        }
+        sendInternalError(res, error, 'Failed to cancel battle');
       }
     },
   );

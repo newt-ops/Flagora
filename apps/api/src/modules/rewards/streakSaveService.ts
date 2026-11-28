@@ -20,6 +20,7 @@ import {
   InsufficientPinsError,
 } from './rewardErrors.js';
 import { hasActiveSubscription } from '../pro/subscriptionService.js';
+import { recordTransaction } from '../history/transactionService.js';
 
 export async function getStreakStatus(
   telegramUserId: number,
@@ -200,6 +201,19 @@ export async function claimDailyStreak(
     };
   }
 
+  if (pinsEarned > 0) {
+    await recordTransaction(db, {
+      txId: `streak_claim_${telegramUserId}_${todayStr}`,
+      telegramUserId,
+      category: 'streak_milestone',
+      pinDelta: pinsEarned,
+      balanceAfter: updatedDoc.pins ?? (profile.pins ?? 0) + pinsEarned,
+      title: `${updatedDoc.currentStreak ?? nextStreak}-Day Streak Milestone`,
+      subtitle: '7-day daily check-in bonus',
+      createdAt: now,
+    }).catch(() => undefined);
+  }
+
   return {
     ok: true,
     claimed: true,
@@ -309,6 +323,20 @@ export async function saveStreak(
   }
 
   const newPins = updatedDoc.pins ?? 0;
+
+  if (pinsCost > 0) {
+    await recordTransaction(db, {
+      txId: `streak_save_${telegramUserId}_${todayStr}`,
+      telegramUserId,
+      category: 'streak_save',
+      direction: 'debit',
+      pinDelta: -pinsCost,
+      balanceAfter: newPins,
+      title: 'Streak Saver Protection',
+      subtitle: `Preserved ${status.currentStreak}-day streak`,
+      createdAt: now,
+    }).catch(() => undefined);
+  }
 
   return {
     ok: true,

@@ -38,6 +38,9 @@ interface LiveBattleScreenProps {
   isGroupBattle?: boolean;
   groupRankings?: GroupRankingItem[];
   currentUserId?: number;
+  initialFlagIndex?: number;
+  initialScore?: number;
+  initialCombo?: number;
 }
 
 export function LiveBattleScreen({
@@ -51,10 +54,15 @@ export function LiveBattleScreen({
   isGroupBattle = false,
   groupRankings = [],
   currentUserId,
+  initialFlagIndex = 0,
+  initialScore = 0,
+  initialCombo = 0,
 }: LiveBattleScreenProps) {
-  const [currentFlagIndex, setCurrentFlagIndex] = useState(0);
-  const [runningScore, setRunningScore] = useState(0);
-  const [comboCount, setComboCount] = useState(0);
+  const [currentFlagIndex, setCurrentFlagIndex] = useState(
+    Math.min(initialFlagIndex, Math.max(0, battleStart.flags.length - 1)),
+  );
+  const [runningScore, setRunningScore] = useState(initialScore);
+  const [comboCount, setComboCount] = useState(initialCombo);
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<PlayFeedbackState | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);

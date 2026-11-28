@@ -2,6 +2,7 @@ import type { Db } from 'mongodb';
 import type { Redis as RedisClient } from 'ioredis';
 import type { Referral, PlayerProfile } from '@flagora/core';
 import { notifyReferralReward } from '../../bot/telegramService.js';
+import { recordTransaction } from '../history/transactionService.js';
 
 export const REFERRAL_INVITER_PIN_REWARD = 100;
 export const REFERRAL_NEW_PLAYER_PIN_REWARD = 50;
@@ -87,12 +88,24 @@ export async function processReferralOnFirstRun(
     return null;
   }
 
-  await db
+  const updatedNewPlayer = await db
     .collection<PlayerProfile>('profiles')
-    .updateOne(
+    .findOneAndUpdate(
       { telegramUserId: newPlayerUserId },
       { $inc: { pins: REFERRAL_NEW_PLAYER_PIN_REWARD } },
+      { returnDocument: 'after' },
     );
+
+  await recordTransaction(db, {
+    txId: `referral_welcome_${newPlayerUserId}`,
+    telegramUserId: newPlayerUserId,
+    category: 'referral_welcome',
+    pinDelta: REFERRAL_NEW_PLAYER_PIN_REWARD,
+    balanceAfter: updatedNewPlayer?.pins ?? null,
+    title: 'Welcome Referral Bonus',
+    subtitle: 'First run completed via invite link',
+    createdAt: now,
+  }).catch(() => undefined);
 
   let isUnderCap = true;
   if (redis) {
@@ -106,11 +119,12 @@ export async function processReferralOnFirstRun(
   }
 
   if (isUnderCap) {
-    await db
+    const updatedInviter = await db
       .collection<PlayerProfile>('profiles')
-      .updateOne(
+      .findOneAndUpdate(
         { telegramUserId: updated.inviterTelegramUserId },
         { $inc: { pins: REFERRAL_INVITER_PIN_REWARD, referralCount: 1 } },
+        { returnDocument: 'after' },
       );
 
     const newPlayerProfile = await db
@@ -118,6 +132,16 @@ export async function processReferralOnFirstRun(
       .findOne({ telegramUserId: newPlayerUserId });
     const newPlayerName = newPlayerProfile?.firstName || 'A friend';
     void notifyReferralReward(updated.inviterTelegramUserId, newPlayerName, db);
+    await recordTransaction(db, {
+      txId: `referral_bonus_${updated.inviterTelegramUserId}_${newPlayerUserId}`,
+      telegramUserId: updated.inviterTelegramUserId,
+      category: 'referral_bonus',
+      pinDelta: REFERRAL_INVITER_PIN_REWARD,
+      balanceAfter: updatedInviter?.pins ?? null,
+      title: 'Referral Reward',
+      subtitle: `${newPlayerName} completed their first run`,
+      createdAt: now,
+    }).catch(() => undefined);
 
     return {
       creditedNewPlayer: true,

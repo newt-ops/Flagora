@@ -1,5 +1,6 @@
 import type {
   AcceptChallengeResponse,
+  ActiveBattlesResponse,
   BattleInfoResponse,
   BattleSession,
   ChallengeInfoResponse,
@@ -150,5 +151,21 @@ export async function cancelGroupBattle(
     method: 'POST',
     sessionToken,
     errorMessage: (status) => `Failed to cancel group battle: status ${status}`,
+  });
+}
+
+export async function fetchActiveBattles(sessionToken: string): Promise<ActiveBattlesResponse> {
+  return requestJson<ActiveBattlesResponse>('/api/battles/active', {
+    method: 'GET',
+    sessionToken,
+    errorMessage: (status) => `Failed to load active battles: status ${status}`,
+  });
+}
+
+export async function cancelBattle(sessionToken: string, battleId: string): Promise<BattleSession> {
+  return requestJson<BattleSession>(`/api/battles/${encodeURIComponent(battleId)}/cancel`, {
+    method: 'POST',
+    sessionToken,
+    errorMessage: (status) => `Failed to cancel battle: status ${status}`,
   });
 }

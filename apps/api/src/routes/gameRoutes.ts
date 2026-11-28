@@ -5,6 +5,8 @@ import type { AuthenticatedSessionRequest } from '../middleware/requireSession.j
 import type { TypedSocketServer } from '../realtime/socketTypes.js';
 import { rateLimit } from '../middleware/rateLimit.js';
 import { createRun, submitAnswer, finishRun, getRunHistory } from '../modules/game/runService.js';
+import { getPlayerActivityHistory } from '../modules/history/transactionService.js';
+import type { HistoryFilterType } from '@flagora/core';
 import {
   RunNotFoundError,
   UnauthorizedRunAccessError,
@@ -37,6 +39,29 @@ export function createGameRoutesRouter(deps: {
 }): Router {
   const { db, redis, io, sessionMiddleware } = deps;
   const router = Router();
+
+  router.get(
+    '/api/history',
+    sessionMiddleware,
+    rateLimit({ endpoint: 'activity_history', limit: 60, windowSeconds: 60 }),
+    async (req: AuthenticatedSessionRequest, res) => {
+      try {
+        const telegramUserId = requireSessionUserId(req, res);
+        if (!telegramUserId) return;
+
+        const rawFilter = typeof req.query.filter === 'string' ? req.query.filter : 'all';
+        const filter: HistoryFilterType =
+          rawFilter === 'pins' || rawFilter === 'matches' ? rawFilter : 'all';
+        const page = parseBoundedPositiveInt(req.query.page, 1, Number.MAX_SAFE_INTEGER);
+        const limit = parseBoundedPositiveInt(req.query.limit, 20, 50);
+
+        const history = await getPlayerActivityHistory(telegramUserId, db, { filter, page, limit });
+        res.status(200).json(history);
+      } catch (error) {
+        sendInternalError(res, error, 'Failed to fetch activity history');
+      }
+    },
+  );
 
   router.get(
     '/api/runs/history',

@@ -25,6 +25,7 @@ import {
 } from './battleTypes.js';
 import { selectContinentRunFlags, generateChoices } from '../game/flagSelection.js';
 import type { GameRun, RunFlagItem } from '../game/runTypes.js';
+import { recordTransaction } from '../history/transactionService.js';
 import type { TypedSocketServer } from '../../realtime/socketTypes.js';
 import {
   sendTelegramMessage,
@@ -780,11 +781,29 @@ export async function finalizeGroupBattle(
       pinsEarned = GROUP_BATTLE_CONFIG.rewardPins.thirdPlace;
     }
 
-    // Atomically credit pins to player profile
-    await profilesCollection.updateOne(
+    const updatedProfile = await profilesCollection.findOneAndUpdate(
       { telegramUserId: item.participant.userId },
       { $inc: { pins: pinsEarned } },
+      { returnDocument: 'after' },
     );
+
+    await recordTransaction(db, {
+      txId: `group_podium_${battleId}_${item.participant.userId}`,
+      telegramUserId: item.participant.userId,
+      category: 'group_podium',
+      pinDelta: pinsEarned,
+      balanceAfter: updatedProfile?.pins ?? null,
+      title: `Group Battle · #${rank}`,
+      subtitle: `${item.score.toLocaleString()} pts · ${finalParticipants.length} players`,
+      mode: 'group-battle',
+      score: item.score,
+      correctCount: item.correctCount,
+      totalFlags: item.totalFlags,
+      battleId,
+      rank,
+      result: rank === 1 ? 'won' : null,
+      createdAt: now,
+    }).catch(() => undefined);
 
     const podiumItem: GroupPodiumItem = {
       userId: item.participant.userId,
@@ -900,6 +919,9 @@ export async function getGroupBattleInfo(
       (battle.maxPlayers ?? GROUP_BATTLE_CONFIG.defaultMaxPlayers);
 
   const myParticipant = battle.participants?.find((p) => p.userId === requestingUserId);
+  const myRun = myParticipant?.runId
+    ? await db.collection<GameRun>('runs').findOne({ runId: myParticipant.runId })
+    : null;
   const durationMs = (battle.durationSeconds ?? GROUP_BATTLE_CONFIG.battleDurationMs / 1000) * 1000;
   const remainingSeconds =
     battle.status === 'in_progress' && battle.startedAt
@@ -935,6 +957,9 @@ export async function getGroupBattleInfo(
     startedAt: battle.startedAt ?? null,
     flags: battle.flags ?? [],
     myRunId: myParticipant?.runId ?? null,
+    myAnsweredCount: myRun ? myRun.flags.filter((f) => f.answered).length : 0,
+    myCurrentScore: myRun?.runningTotal ?? 0,
+    myComboCount: myRun?.comboCount ?? 0,
     remainingSeconds,
   };
 }

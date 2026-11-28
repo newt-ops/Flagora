@@ -1,6 +1,6 @@
-import { Gamepad2, Trophy, User } from './icons.js';
+import { Gamepad2, Trophy, History, User } from './icons.js';
 
-export type NavTab = 'play' | 'leaderboard' | 'profile';
+export type NavTab = 'play' | 'leaderboard' | 'history' | 'profile';
 
 interface BottomNavProps {
   activeTab: NavTab;
@@ -11,6 +11,7 @@ export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
   const tabs: { id: NavTab; label: string; icon: typeof Gamepad2 }[] = [
     { id: 'play', label: 'Play', icon: Gamepad2 },
     { id: 'leaderboard', label: 'Ranks', icon: Trophy },
+    { id: 'history', label: 'History', icon: History },
     { id: 'profile', label: 'Profile', icon: User },
   ];
 

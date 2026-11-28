@@ -11,14 +11,17 @@ import {
   Globe,
   Sliders,
   Users,
+  ArrowRight,
+  X,
 } from '../../components/ui/icons.js';
 import { ButtonLoader } from '../../components/ui/ButtonLoader.js';
 import type {
+  ActiveBattleSummary,
   PlayerProfile,
   DailyChallengeStatusResponse,
   StreakStatusResponse,
 } from '@flagora/core';
-import { getDisplayName } from '@flagora/core';
+import { CONTINENT_LABELS, getDisplayName } from '@flagora/core';
 import { getDailyResultSummary } from './dailyChallengeHelpers.js';
 import { CustomGameModal, type CustomGameConfig } from './CustomGameModal.js';
 import {
@@ -32,12 +35,15 @@ interface PlayScreenProps {
   profile: PlayerProfile;
   dailyStatus?: DailyChallengeStatusResponse | null;
   streakStatus?: StreakStatusResponse | null;
+  activeBattles?: ActiveBattleSummary[];
   sessionToken?: string | null;
   onPlayPractice: () => void;
   onStartDaily: () => void;
   onChallengeFriend: () => void;
   onBattleFriend: (config?: CustomGameConfig) => void;
   onStartGroupBattle?: (config: GroupBattleCustomConfig) => void;
+  onRejoinBattle?: (battleId: string) => void;
+  onCancelActiveBattle?: (battleId: string) => Promise<void> | void;
   onStartCustomGame?: (config: CustomGameConfig) => void;
   onViewDailyLeaderboard: () => void;
   onNavigateToProfile: () => void;
@@ -57,12 +63,15 @@ export function PlayScreen({
   profile,
   dailyStatus,
   streakStatus,
+  activeBattles = [],
   sessionToken,
   onPlayPractice,
   onStartDaily,
   onChallengeFriend,
   onBattleFriend,
   onStartCustomGame,
+  onRejoinBattle,
+  onCancelActiveBattle,
   onViewDailyLeaderboard,
   onNavigateToProfile,
   isPro = false,
@@ -80,6 +89,7 @@ export function PlayScreen({
   const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
   const [isLiveBattleModalOpen, setIsLiveBattleModalOpen] = useState(false);
   const [isGroupCustomModalOpen, setIsGroupCustomModalOpen] = useState(false);
+  const [cancelingBattleId, setCancelingBattleId] = useState<string | null>(null);
   const displayName = getDisplayName(profile);
   const firstName = profile.firstName || displayName;
   const initial = profile.firstName ? profile.firstName.charAt(0).toUpperCase() : 'P';
@@ -161,6 +171,90 @@ export function PlayScreen({
           }}
           onStartFresh={onStartFreshStreak}
         />
+      )}
+
+      {activeBattles.length > 0 && onRejoinBattle && (
+        <div className="flex flex-col gap-2">
+          {activeBattles.map((battle) => {
+            const region = CONTINENT_LABELS[battle.continent] ?? battle.continent;
+            const statusText =
+              battle.status === 'in_progress'
+                ? 'Live Match in Progress'
+                : battle.status === 'ready'
+                  ? 'Opponent Joined · Ready'
+                  : battle.isGroupBattle
+                    ? `${battle.participantCount}/${battle.maxPlayers} Joined`
+                    : 'Waiting for Opponent';
+            const canCancel =
+              battle.isHost && (battle.status === 'waiting' || battle.status === 'ready');
+
+            return (
+              <div
+                key={battle.battleId}
+                className="flex flex-col gap-3 rounded-2xl bg-tg-section p-4 shadow-sm ring-1 ring-tg-button/35"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-tg-button/15 text-tg-button">
+                      {battle.isGroupBattle ? (
+                        <Users className="h-4 w-4" />
+                      ) : (
+                        <Zap className="h-4 w-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0 text-left">
+                      <p className="text-xs font-bold text-tg-text truncate">
+                        {battle.isGroupBattle ? 'Active Group Battle' : 'Active 1v1 Battle'}
+                      </p>
+                      <p className="text-[11px] text-tg-hint truncate">
+                        {region} · {battle.flagCount} Flags · {battle.durationSeconds}s
+                      </p>
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-tg-button/15 px-2.5 py-0.5 text-[10px] font-bold text-tg-button">
+                    {statusText}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onRejoinBattle(battle.battleId)}
+                    className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-tg-button px-3 text-xs font-bold text-tg-button-text shadow-sm active:scale-[0.98]"
+                  >
+                    <span>{battle.status === 'in_progress' ? 'Resume Match' : 'Rejoin Lobby'}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                  {canCancel && onCancelActiveBattle && (
+                    <button
+                      type="button"
+                      disabled={cancelingBattleId === battle.battleId}
+                      onClick={async () => {
+                        setCancelingBattleId(battle.battleId);
+                        try {
+                          await onCancelActiveBattle(battle.battleId);
+                        } finally {
+                          setCancelingBattleId(null);
+                        }
+                      }}
+                      aria-label="Cancel active battle"
+                      className="flex h-9 items-center justify-center gap-1 rounded-xl bg-tg-secondary-bg px-3 text-xs font-bold text-tg-destructive hover:opacity-85 disabled:opacity-50"
+                    >
+                      {cancelingBattleId === battle.battleId ? (
+                        <ButtonLoader className="text-tg-destructive" />
+                      ) : (
+                        <>
+                          <X className="h-3.5 w-3.5" />
+                          <span>Cancel</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
 
       <div className="rounded-2xl bg-tg-section p-5 shadow-sm">

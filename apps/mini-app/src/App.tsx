@@ -19,6 +19,7 @@ import { useBattleSocket } from './hooks/useBattleSocket.js';
 import { useProStatus } from './hooks/useProStatus.js';
 import { useDeepLinkLoader, type AppScreenName } from './hooks/useDeepLinkLoader.js';
 import { useBattleFallbackPoller } from './hooks/useBattleFallbackPoller.js';
+import { useActiveBattles } from './hooks/useActiveBattles.js';
 import {
   createChallenge,
   getChallengeInfo,
@@ -27,7 +28,9 @@ import {
   createBattle,
   createGroupBattle,
   getBattleInfo,
-  cancelGroupBattle,
+  joinBattle,
+  joinGroupBattle,
+  cancelBattle,
   claimDailyStreak,
 } from './services/apiClient.js';
 import { shareChallenge } from './features/challenge/challengeShareHelpers.js';
@@ -35,6 +38,7 @@ import { ProfileCard } from './features/profile/ProfileCard.js';
 import { GameScreen } from './features/game/GameScreen.js';
 import { ResultsScreen } from './features/game/ResultsScreen.js';
 import { LeaderboardScreen } from './features/leaderboard/LeaderboardScreen.js';
+import { HistoryScreen } from './features/history/HistoryScreen.js';
 import { ChallengeLandingScreen } from './features/challenge/ChallengeLandingScreen.js';
 import { HeadToHeadResultScreen } from './features/challenge/HeadToHeadResultScreen.js';
 import { BattleLobbyScreen } from './features/battle/BattleLobbyScreen.js';
@@ -59,6 +63,7 @@ export function App() {
   const { dailyStatus, startDaily, isStartingDaily } = useDailyChallenge(sessionToken);
   const { streakStatus, refetchStreakStatus } = useStreakStatus(sessionToken);
   const { proStatus, isPro, refetchProStatus } = useProStatus(sessionToken);
+  const { activeBattles, refetchActiveBattles } = useActiveBattles(sessionToken);
 
   const [screen, setScreen] = useState<AppScreenName>('profile');
   const [runMode, setRunMode] = useState<'practice' | 'daily' | 'challenge' | 'custom'>('practice');
@@ -331,6 +336,7 @@ export function App() {
       setActiveBattleId(response.battleId);
       const info = await getBattleInfo(sessionToken, response.battleId);
       setActiveBattleInfo(info);
+      refetchActiveBattles();
       setScreen('battle_lobby');
     } catch (err) {
       setStartError(err instanceof Error ? err.message : 'Failed to create battle');
@@ -348,11 +354,87 @@ export function App() {
       setActiveBattleId(response.battleId);
       const info = await getBattleInfo(sessionToken, response.battleId);
       setActiveBattleInfo(info);
+      refetchActiveBattles();
       setScreen('battle_lobby');
     } catch (err) {
       setStartError(err instanceof Error ? err.message : 'Failed to create group battle');
     } finally {
       setIsStartingGroupBattle(false);
+    }
+  };
+
+  const handleOpenBattleById = async (battleId: string) => {
+    if (!sessionToken || !profile) return;
+    setStartError(null);
+    try {
+      let info = await getBattleInfo(sessionToken, battleId);
+      if (info.status === 'expired') {
+        toast.info('This match has expired');
+        refetchActiveBattles();
+        return;
+      }
+
+      const isGroup = Boolean(info.isGroupBattle);
+      const isParticipant = isGroup
+        ? Boolean(info.participants?.some((p) => p.userId === profile.telegramUserId))
+        : Boolean(info.isChallenger || info.opponentUserId === profile.telegramUserId);
+
+      if (info.status === 'completed') {
+        setActiveBattleId(info.battleId);
+        setActiveBattleInfo(info);
+        setActiveBattleFinished(null);
+        setScreen('battle_result');
+        return;
+      }
+
+      if (info.status === 'in_progress' && isParticipant && info.flags && info.flags.length > 0) {
+        setActiveBattleId(info.battleId);
+        setActiveBattleInfo(info);
+        setActiveBattleStart({
+          battleId: info.battleId,
+          startedAt:
+            typeof info.startedAt === 'string'
+              ? info.startedAt
+              : info.startedAt
+                ? new Date(info.startedAt).toISOString()
+                : new Date().toISOString(),
+          runDurationMs: (info.durationSeconds ?? 60) * 1000,
+          flags: info.flags,
+          challengerRunId: info.myRunId || '',
+          opponentRunId: '',
+        });
+        setScreen('battle_live');
+        return;
+      }
+
+      if (info.isJoinable && !isParticipant) {
+        if (isGroup) {
+          await joinGroupBattle(sessionToken, info.battleId);
+        } else {
+          await joinBattle(sessionToken, info.battleId);
+        }
+        info = await getBattleInfo(sessionToken, info.battleId);
+      }
+
+      setActiveBattleId(info.battleId);
+      setActiveBattleInfo(info);
+      setActiveBattleStart(null);
+      setActiveBattleFinished(null);
+      setScreen('battle_lobby');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to open battle');
+      refetchActiveBattles();
+    }
+  };
+
+  const handleCancelActiveBattle = async (battleId: string) => {
+    if (!sessionToken) return;
+    try {
+      await cancelBattle(sessionToken, battleId);
+      toast.success('Battle canceled');
+      refetchActiveBattles();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to cancel battle');
     }
   };
 
@@ -369,6 +451,7 @@ export function App() {
     setActiveBattleInfo(null);
     setActiveBattleStart(null);
     setActiveBattleFinished(null);
+    refetchActiveBattles();
   };
 
   const handleOpenLeaderboardTab = (mode: 'global' | 'daily') => {
@@ -505,6 +588,7 @@ export function App() {
                 profile={profile}
                 dailyStatus={dailyStatus}
                 streakStatus={streakStatus}
+                activeBattles={activeBattles}
                 sessionToken={sessionToken}
                 onPlayPractice={() => void handleStartPractice()}
                 onStartCustomGame={handleStartPractice}
@@ -512,6 +596,8 @@ export function App() {
                 onChallengeFriend={handleStartChallenge}
                 onBattleFriend={(cfg) => void launchBattleLobby(cfg, false)}
                 onStartGroupBattle={handleStartGroupBattle}
+                onRejoinBattle={(battleId) => void handleOpenBattleById(battleId)}
+                onCancelActiveBattle={handleCancelActiveBattle}
                 onViewDailyLeaderboard={() => handleOpenLeaderboardTab('daily')}
                 onNavigateToProfile={() => setActiveTab('profile')}
                 isPro={isPro}
@@ -546,6 +632,16 @@ export function App() {
                   dailyAttempted={Boolean(dailyStatus?.attempted)}
                 />
               </div>
+            )}
+
+            {activeTab === 'history' && sessionToken && (
+              <HistoryScreen
+                sessionToken={sessionToken}
+                activeBattles={activeBattles}
+                onRejoinBattle={(battleId) => void handleOpenBattleById(battleId)}
+                onCancelBattle={handleCancelActiveBattle}
+                onOpenBattleResult={(battleId) => void handleOpenBattleById(battleId)}
+              />
             )}
 
             {activeTab === 'profile' && (
@@ -642,7 +738,8 @@ export function App() {
             onCancelGroupLobby={async () => {
               if (activeBattleId && sessionToken) {
                 try {
-                  await cancelGroupBattle(sessionToken, activeBattleId);
+                  await cancelBattle(sessionToken, activeBattleId);
+                  toast.success('Battle canceled');
                 } catch {
                   void 0;
                 }
@@ -670,6 +767,9 @@ export function App() {
           isGroupBattle={Boolean(activeBattleInfo?.isGroupBattle)}
           groupRankings={battleGroupRankings}
           currentUserId={profile.telegramUserId}
+          initialFlagIndex={activeBattleInfo?.myAnsweredCount ?? 0}
+          initialScore={activeBattleInfo?.myCurrentScore ?? 0}
+          initialCombo={activeBattleInfo?.myComboCount ?? 0}
         />
       )}
 

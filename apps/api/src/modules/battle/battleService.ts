@@ -10,6 +10,7 @@ import type {
   CreateBattleOptions,
   BattleInfoResponse,
   JoinBattleResponse,
+  ActiveBattleSummary,
   Continent,
 } from '@flagora/core';
 import { getEffectiveBattleStatus, getDisplayName } from '@flagora/core';
@@ -18,6 +19,8 @@ import {
   BattleExpiredError,
   SelfBattleNotAllowedError,
   BattleAlreadyJoinedError,
+  BattleHostRequiredError,
+  BattleAlreadyStartedError,
   UnauthorizedBattleAccessError,
   BattleNotInProgressError,
 } from './battleTypes.js';
@@ -37,7 +40,8 @@ import type { RunFlagItem, GameRun } from '../game/runTypes.js';
 import { RunNotFoundError, RunAlreadyFinishedError, TimeExpiredError } from '../game/runTypes.js';
 import { scoreAnswer } from '../game/runScoringService.js';
 import { notifyBattleCompletion } from '../../bot/telegramService.js';
-import { finalizeGroupBattle, getGroupBattleInfo } from './groupBattleService.js';
+import { cancelGroupLobby, finalizeGroupBattle, getGroupBattleInfo } from './groupBattleService.js';
+import { recordTransaction } from '../history/transactionService.js';
 
 export async function createBattle(
   challengerUserId: number,
@@ -211,6 +215,58 @@ export async function checkAndFinalizeBattle(
 
       void notifyBattleCompletion(battleId, db);
 
+      const challengerOutcome: 'won' | 'lost' | 'tie' =
+        winner === 'challenger' ? 'won' : winner === 'opponent' ? 'lost' : 'tie';
+      const opponentOutcome: 'won' | 'lost' | 'tie' =
+        winner === 'opponent' ? 'won' : winner === 'challenger' ? 'lost' : 'tie';
+
+      await Promise.all([
+        recordTransaction(db, {
+          txId: `battle_${battleId}_${battle.challengerUserId}`,
+          telegramUserId: battle.challengerUserId,
+          category: 'battle_match',
+          direction: 'neutral',
+          pinDelta: 0,
+          balanceAfter: challengerProfile?.pins ?? null,
+          title:
+            challengerOutcome === 'won'
+              ? `1v1 Victory vs ${opponentDisplayName}`
+              : challengerOutcome === 'tie'
+                ? `1v1 Tie vs ${opponentDisplayName}`
+                : `1v1 Match vs ${opponentDisplayName}`,
+          subtitle: `${challengerScore.toLocaleString()} vs ${opponentScore.toLocaleString()} pts`,
+          mode: 'live-battle',
+          score: challengerScore,
+          correctCount: challengerResult.correctCount,
+          totalFlags: challengerResult.totalFlags,
+          battleId,
+          result: challengerOutcome,
+          createdAt: completedAt,
+        }),
+        recordTransaction(db, {
+          txId: `battle_${battleId}_${battle.opponentUserId!}`,
+          telegramUserId: battle.opponentUserId!,
+          category: 'battle_match',
+          direction: 'neutral',
+          pinDelta: 0,
+          balanceAfter: opponentProfile?.pins ?? null,
+          title:
+            opponentOutcome === 'won'
+              ? `1v1 Victory vs ${challengerDisplayName}`
+              : opponentOutcome === 'tie'
+                ? `1v1 Tie vs ${challengerDisplayName}`
+                : `1v1 Match vs ${challengerDisplayName}`,
+          subtitle: `${opponentScore.toLocaleString()} vs ${challengerScore.toLocaleString()} pts`,
+          mode: 'live-battle',
+          score: opponentScore,
+          correctCount: opponentResult.correctCount,
+          totalFlags: opponentResult.totalFlags,
+          battleId,
+          result: opponentOutcome,
+          createdAt: completedAt,
+        }),
+      ]).catch(() => undefined);
+
       return updateResult;
     }
   }
@@ -322,6 +378,37 @@ export async function getBattleInfo(
     battle.opponentUserId,
   );
 
+  let inProgressMyRunId: string | null = null;
+  let inProgressFlags: Array<{ flagIndex: number; isoCode: string; choices: string[] }> | undefined;
+  let myAnsweredCount = 0;
+  let myCurrentScore = 0;
+  let myComboCount = 0;
+  let remainingSeconds: number | undefined;
+
+  if (battle.status === 'in_progress' && (isChallenger || isOpponent)) {
+    inProgressMyRunId = (isChallenger ? battle.challengerRunId : battle.opponentRunId) ?? null;
+    if (inProgressMyRunId) {
+      const myRun = await db.collection<GameRun>('runs').findOne({ runId: inProgressMyRunId });
+      if (myRun) {
+        inProgressFlags = myRun.flags.map((f) => ({
+          flagIndex: f.flagIndex,
+          isoCode: f.isoCode,
+          choices: f.choices,
+        }));
+        myAnsweredCount = myRun.flags.filter((f) => f.answered).length;
+        myCurrentScore = myRun.runningTotal ?? 0;
+        myComboCount = myRun.comboCount ?? 0;
+      }
+    }
+    const durationMs = (battle.durationSeconds ?? 60) * 1000;
+    if (battle.startedAt) {
+      remainingSeconds = Math.max(
+        0,
+        Math.ceil((durationMs - (Date.now() - new Date(battle.startedAt).getTime())) / 1000),
+      );
+    }
+  }
+
   return {
     battleId: battle.battleId,
     challengerUserId: battle.challengerUserId,
@@ -349,7 +436,144 @@ export async function getBattleInfo(
     continent: battle.continent ?? 'world',
     challengerReady: readyState.challengerReady,
     opponentReady: readyState.opponentReady,
+    startedAt: battle.startedAt ?? null,
+    flags: inProgressFlags,
+    myRunId: inProgressMyRunId,
+    myAnsweredCount,
+    myCurrentScore,
+    myComboCount,
+    remainingSeconds,
   };
+}
+
+export async function getActiveBattlesForUser(
+  userId: number,
+  db: Db,
+): Promise<ActiveBattleSummary[]> {
+  const candidates = await db
+    .collection<BattleSession>('battles')
+    .find({
+      status: { $in: ['waiting', 'ready', 'in_progress'] },
+      $or: [
+        { challengerUserId: userId },
+        { hostUserId: userId },
+        { opponentUserId: userId },
+        { 'participants.userId': userId },
+      ],
+    })
+    .sort({ createdAt: -1 })
+    .limit(10)
+    .toArray();
+
+  const active: ActiveBattleSummary[] = [];
+  const now = new Date();
+
+  for (const candidate of candidates) {
+    let battle: BattleSession = candidate;
+    if (battle.status === 'in_progress') {
+      if (battle.isGroupBattle) {
+        const refreshed = await finalizeGroupBattle(battle.battleId, db);
+        if (refreshed) battle = refreshed;
+      } else {
+        const refreshed = await checkAndFinalizeBattle(battle.battleId, db);
+        if (refreshed) battle = refreshed;
+      }
+      if (battle.status !== 'in_progress') {
+        continue;
+      }
+    }
+
+    const effective = getEffectiveBattleStatus(battle, now);
+    if (effective === 'expired') {
+      await db
+        .collection<BattleSession>('battles')
+        .updateOne(
+          { battleId: battle.battleId, status: 'waiting' },
+          { $set: { status: 'expired', updatedAt: now } },
+        );
+      continue;
+    }
+
+    let opponentDisplayName: string | null = null;
+    if (!battle.isGroupBattle) {
+      const otherUserId =
+        battle.challengerUserId === userId ? battle.opponentUserId : battle.challengerUserId;
+      if (otherUserId) {
+        const otherProfile = await db
+          .collection<PlayerProfile>('profiles')
+          .findOne({ telegramUserId: otherUserId });
+        opponentDisplayName = otherProfile ? getDisplayName(otherProfile) : 'Opponent';
+      }
+    }
+
+    active.push({
+      battleId: battle.battleId,
+      isGroupBattle: Boolean(battle.isGroupBattle),
+      status: battle.status,
+      isHost: battle.hostUserId ? battle.hostUserId === userId : battle.challengerUserId === userId,
+      continent: battle.continent ?? 'world',
+      flagCount: battle.flagCount ?? 10,
+      durationSeconds: battle.durationSeconds ?? 60,
+      maxPlayers: battle.maxPlayers ?? (battle.isGroupBattle ? 5 : 2),
+      participantCount: battle.isGroupBattle
+        ? (battle.participants?.length ?? 1)
+        : battle.opponentUserId
+          ? 2
+          : 1,
+      opponentDisplayName,
+      expiresAt: battle.expiresAt,
+      startedAt: battle.startedAt ?? null,
+      createdAt: battle.createdAt,
+    });
+  }
+
+  return active;
+}
+
+export async function cancelBattle(
+  battleId: string,
+  userId: number,
+  db: Db,
+  io?: TypedSocketServer,
+): Promise<BattleSession> {
+  const battle = await db.collection<BattleSession>('battles').findOne({ battleId });
+  if (!battle) {
+    throw new BattleNotFoundError();
+  }
+
+  if (battle.isGroupBattle) {
+    return cancelGroupLobby(battleId, userId, db, io);
+  }
+
+  if (battle.challengerUserId !== userId) {
+    throw new BattleHostRequiredError('Only the battle host can cancel this battle');
+  }
+
+  if (battle.status !== 'waiting' && battle.status !== 'ready') {
+    throw new BattleAlreadyStartedError('Cannot cancel a battle that has already started');
+  }
+
+  const now = new Date();
+  const updated = await db
+    .collection<BattleSession>('battles')
+    .findOneAndUpdate(
+      { battleId, status: { $in: ['waiting', 'ready'] } },
+      { $set: { status: 'expired', updatedAt: now } },
+      { returnDocument: 'after' },
+    );
+
+  if (!updated) {
+    throw new BattleAlreadyStartedError('Battle cannot be canceled');
+  }
+
+  if (io) {
+    io.to(`battle:${battleId}`).emit('battleError', {
+      message: 'Battle was canceled by host',
+      battleId,
+    });
+  }
+
+  return updated;
 }
 
 export async function joinBattle(
