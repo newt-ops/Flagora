@@ -1,10 +1,20 @@
-import { useState } from 'react';
-import { Users, Globe, Timer, Flag } from '../../components/ui/icons.js';
-import { ButtonLoader } from '../../components/ui/ButtonLoader.js';
+import { useEffect, useState } from 'react';
 import type { Continent } from '@flagora/core';
-import { CONTINENT_LABELS } from '@flagora/core';
-import { ContinentMap } from '../play/ContinentMap.js';
+import { Users, ArrowRight } from '../../components/ui/icons.js';
+import { ButtonLoader } from '../../components/ui/ButtonLoader.js';
 import { AnimatedModal } from '../../components/ui/AnimatedModal.js';
+import {
+  triggerHaptic,
+  triggerImpactHaptic,
+  triggerSelectionHaptic,
+} from '../../telegram/haptics.js';
+import {
+  WizardModalHeader,
+  PlayerSlotsStep,
+  RegionStep,
+  FlagCountStep,
+  TimerStep,
+} from '../play/CustomSetupWizardSteps.js';
 
 export interface GroupBattleCustomConfig {
   maxPlayers: number;
@@ -20,143 +30,132 @@ interface GroupBattleCustomModalProps {
   loading?: boolean;
 }
 
+type GroupStep = 'slots' | 'region' | 'flags' | 'timer';
+const GROUP_STEPS: GroupStep[] = ['slots', 'region', 'flags', 'timer'];
+
 export function GroupBattleCustomModal({
   isOpen,
   onClose,
   onStart,
   loading = false,
 }: GroupBattleCustomModalProps) {
+  const [stepIndex, setStepIndex] = useState(0);
+  const [slideDirection, setSlideDirection] = useState<'none' | 'forward' | 'backward'>('none');
   const [maxPlayers, setMaxPlayers] = useState<number>(5);
   const [continent, setContinent] = useState<Continent>('world');
   const [flagCount, setFlagCount] = useState<number>(10);
   const [durationSeconds, setDurationSeconds] = useState<number>(60);
 
-  const slotOptions = [3, 5, 8, 10, 15, 20];
-  const continents: Continent[] = ['world', 'africa', 'asia', 'europe', 'americas', 'oceania'];
-  const flagOptions = [10, 15, 20, 30];
-  const timerOptions = [30, 45, 60, 90, 120];
+  useEffect(() => {
+    if (isOpen) {
+      setStepIndex(0);
+      setSlideDirection('none');
+    }
+  }, [isOpen]);
+
+  const currentStep = GROUP_STEPS[stepIndex] ?? 'slots';
+  const isFinalStep = stepIndex === GROUP_STEPS.length - 1;
+
+  const goToIndex = (nextIndex: number) => {
+    if (nextIndex < 0 || nextIndex >= GROUP_STEPS.length || nextIndex === stepIndex) return;
+    setSlideDirection(nextIndex > stepIndex ? 'forward' : 'backward');
+    setStepIndex(nextIndex);
+    triggerImpactHaptic('light');
+  };
+
+  const handleResetAll = () => {
+    setMaxPlayers(5);
+    setContinent('world');
+    setFlagCount(10);
+    setDurationSeconds(60);
+    if (stepIndex !== 0) {
+      setSlideDirection('backward');
+      setStepIndex(0);
+    }
+    triggerSelectionHaptic();
+  };
+
+  const handlePrimaryAction = () => {
+    if (!isFinalStep) {
+      goToIndex(stepIndex + 1);
+      return;
+    }
+    triggerHaptic('success');
+    onStart({ maxPlayers, continent, flagCount, durationSeconds });
+  };
+
+  const ctaLabel =
+    currentStep === 'slots'
+      ? 'Continue to Region'
+      : currentStep === 'region'
+        ? 'Continue to Flags'
+        : currentStep === 'flags'
+          ? 'Continue to Timer'
+          : `Host Lobby (${maxPlayers} Slots • ${flagCount} Flags)`;
+
+  const slideAnimationClass =
+    slideDirection === 'forward'
+      ? 'wizard-step-forward'
+      : slideDirection === 'backward'
+        ? 'wizard-step-backward'
+        : '';
 
   return (
     <AnimatedModal
       isOpen={isOpen}
       onClose={onClose}
-      title="Host Group Battle"
-      description="Customize player slots, regions, flags & timer"
+      hideHeader
+      borderless
+      maxWidthClass="max-w-[404px]"
+      ariaLabel="Host Group Battle"
       footer={
         <button
           type="button"
-          onClick={() => onStart({ maxPlayers, continent, flagCount, durationSeconds })}
+          data-testid="group-wizard-primary-btn"
+          onClick={handlePrimaryAction}
           disabled={loading}
-          className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-tg-button text-tg-button-text font-bold text-sm shadow-md hover:opacity-90 active:scale-[0.99] transition-all disabled:opacity-50"
+          className="cta-sweep-btn w-full h-12 flex items-center justify-center gap-2 rounded-2xl bg-tg-button text-tg-button-text font-bold text-sm shadow-md hover:opacity-95 active:scale-[0.98] transition-all disabled:opacity-50"
         >
           {loading ? (
             <ButtonLoader className="text-tg-button-text" />
-          ) : (
+          ) : isFinalStep ? (
             <Users className="w-4 h-4 shrink-0" />
+          ) : (
+            <ArrowRight className="w-4 h-4 shrink-0" />
           )}
-          <span>
-            {loading
-              ? 'Creating Lobby...'
-              : `Host Lobby (${maxPlayers} Slots • ${flagCount} Flags)`}
-          </span>
+          <span>{loading ? 'Creating Lobby...' : ctaLabel}</span>
         </button>
       }
     >
-      <div className="mb-4">
-        <label className="text-xs font-semibold text-tg-hint uppercase tracking-wider mb-2 flex items-center justify-between">
-          <span className="flex items-center gap-1.5">
-            <Users className="w-3.5 h-3.5 text-tg-button" />
-            Player Slots (Capacity)
-          </span>
-          <span className="text-tg-button font-bold text-xs">{maxPlayers} Players</span>
-        </label>
-        <div className="grid grid-cols-3 gap-2">
-          {slotOptions.map((slots) => (
-            <button
-              key={slots}
-              type="button"
-              onClick={() => setMaxPlayers(slots)}
-              className={`py-2 px-1 rounded-xl text-xs font-bold transition-all text-center ${
-                maxPlayers === slots
-                  ? 'bg-tg-button text-tg-button-text shadow-sm'
-                  : 'bg-tg-secondary-bg text-tg-text hover:bg-tg-secondary-bg/80'
-              }`}
-            >
-              {slots} Players
-            </button>
-          ))}
-        </div>
-      </div>
+      <WizardModalHeader
+        title="Host Group Battle"
+        canGoBack={stepIndex > 0}
+        onBack={() => goToIndex(stepIndex - 1)}
+        onReset={handleResetAll}
+        onClose={onClose}
+      />
 
-      <div className="mb-4">
-        <label className="text-xs font-semibold text-tg-hint uppercase tracking-wider mb-2 flex items-center gap-1.5">
-          <Globe className="w-3.5 h-3.5 text-tg-button" />
-          Choose Region
-        </label>
-        <ContinentMap selectedContinent={continent} onSelectContinent={setContinent} />
-
-        <div className="grid grid-cols-3 gap-1.5 mt-3">
-          {continents.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setContinent(c)}
-              className={`py-1.5 px-2 rounded-xl text-xs font-semibold transition-all text-center truncate ${
-                continent === c
-                  ? 'bg-tg-button text-tg-button-text shadow-sm'
-                  : 'bg-tg-secondary-bg text-tg-text hover:bg-tg-secondary-bg/80'
-              }`}
-            >
-              {CONTINENT_LABELS[c]}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="mb-4">
-        <label className="text-xs font-semibold text-tg-hint uppercase tracking-wider mb-2 flex items-center gap-1.5">
-          <Flag className="w-3.5 h-3.5 text-tg-button" />
-          Number of Flags
-        </label>
-        <div className="grid grid-cols-4 gap-2">
-          {flagOptions.map((count) => (
-            <button
-              key={count}
-              type="button"
-              onClick={() => setFlagCount(count)}
-              className={`py-2 rounded-xl text-xs font-bold transition-all ${
-                flagCount === count
-                  ? 'bg-tg-button text-tg-button-text shadow-sm'
-                  : 'bg-tg-secondary-bg text-tg-text hover:bg-tg-secondary-bg/80'
-              }`}
-            >
-              {count} Flags
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="mb-2">
-        <label className="text-xs font-semibold text-tg-hint uppercase tracking-wider mb-2 flex items-center gap-1.5">
-          <Timer className="w-3.5 h-3.5 text-tg-button" />
-          Time Limit
-        </label>
-        <div className="grid grid-cols-5 gap-1.5">
-          {timerOptions.map((sec) => (
-            <button
-              key={sec}
-              type="button"
-              onClick={() => setDurationSeconds(sec)}
-              className={`py-2 rounded-xl text-xs font-bold transition-all ${
-                durationSeconds === sec
-                  ? 'bg-tg-button text-tg-button-text shadow-sm'
-                  : 'bg-tg-secondary-bg text-tg-text hover:bg-tg-secondary-bg/80'
-              }`}
-            >
-              {sec}s
-            </button>
-          ))}
-        </div>
+      <div key={currentStep} className={slideAnimationClass}>
+        {currentStep === 'slots' && (
+          <PlayerSlotsStep maxPlayers={maxPlayers} onChangeMaxPlayers={setMaxPlayers} />
+        )}
+        {currentStep === 'region' && (
+          <RegionStep continent={continent} onChangeContinent={setContinent} />
+        )}
+        {currentStep === 'flags' && (
+          <FlagCountStep
+            continent={continent}
+            flagCount={flagCount}
+            onChangeFlagCount={setFlagCount}
+          />
+        )}
+        {currentStep === 'timer' && (
+          <TimerStep
+            flagCount={flagCount}
+            durationSeconds={durationSeconds}
+            onChangeDurationSeconds={setDurationSeconds}
+          />
+        )}
       </div>
     </AnimatedModal>
   );

@@ -66,7 +66,7 @@ describe('Hugeicons Stroke-Rounded Icons', () => {
       CheckCircle2,
       ArrowLeft,
       ArrowRight,
-  ArrowRight,
+      ArrowRight,
       Loader2,
       User,
       Users,

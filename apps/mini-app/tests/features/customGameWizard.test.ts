@@ -5,6 +5,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { COUNTRIES, type Continent } from '@flagora/core';
 import { getContinentAtlasMeta } from '../../src/features/play/continentMapHelpers.js';
 import {
+  SLOTS_MIN,
+  SLOTS_MAX,
+  SLOTS_STEP,
   FLAG_COUNT_MIN,
   FLAG_COUNT_MAX,
   FLAG_COUNT_STEP,
@@ -12,15 +15,17 @@ import {
   DURATION_MAX,
   DURATION_STEP,
   STOPWATCH_CIRCUMFERENCE,
-  getStepMeta,
   clampAndSnapValue,
   getScrubberPercent,
+  getPlayerSlotTierInfo,
+  getVisibleAvatarCount,
   getFlagTierInfo,
   getFannedDeckCount,
   getPaceIndicator,
   getStopwatchDashOffset,
 } from '../../src/features/play/customGameWizardHelpers.js';
 import { CustomGameModal } from '../../src/features/play/CustomGameModal.js';
+import { GroupBattleCustomModal } from '../../src/features/battle/GroupBattleCustomModal.js';
 
 describe('customGameWizardHelpers', () => {
   it('provides valid atlas coordinates and sovereign sample flags without il', () => {
@@ -39,6 +44,10 @@ describe('customGameWizardHelpers', () => {
   });
 
   it('clamps and snaps scrubber values within configured bounds', () => {
+    assert.equal(clampAndSnapValue(1, SLOTS_MIN, SLOTS_MAX, SLOTS_STEP), 2);
+    assert.equal(clampAndSnapValue(9.6, SLOTS_MIN, SLOTS_MAX, SLOTS_STEP), 10);
+    assert.equal(clampAndSnapValue(25, SLOTS_MIN, SLOTS_MAX, SLOTS_STEP), 20);
+
     assert.equal(clampAndSnapValue(2, FLAG_COUNT_MIN, FLAG_COUNT_MAX, FLAG_COUNT_STEP), 5);
     assert.equal(clampAndSnapValue(13, FLAG_COUNT_MIN, FLAG_COUNT_MAX, FLAG_COUNT_STEP), 15);
     assert.equal(clampAndSnapValue(80, FLAG_COUNT_MIN, FLAG_COUNT_MAX, FLAG_COUNT_STEP), 50);
@@ -50,16 +59,23 @@ describe('customGameWizardHelpers', () => {
   });
 
   it('computes accurate scrubber percentage across bounds', () => {
+    assert.equal(getScrubberPercent(2, SLOTS_MIN, SLOTS_MAX), 0);
+    assert.equal(getScrubberPercent(20, SLOTS_MIN, SLOTS_MAX), 100);
     assert.equal(getScrubberPercent(5, FLAG_COUNT_MIN, FLAG_COUNT_MAX), 0);
     assert.equal(getScrubberPercent(50, FLAG_COUNT_MIN, FLAG_COUNT_MAX), 100);
     assert.equal(getScrubberPercent(15, DURATION_MIN, DURATION_MAX), 0);
     assert.equal(getScrubberPercent(120, DURATION_MIN, DURATION_MAX), 100);
   });
 
-  it('resolves step metadata, deck size, flag tiers, pace badges, and dial offset', () => {
-    assert.equal(getStepMeta(1).counterLabel, 'Step 1 of 3 • Region');
-    assert.equal(getStepMeta(2).ctaLabel, 'Continue to Timer');
-    assert.equal(getStepMeta(3).counterLabel, 'Step 3 of 3 • Timer');
+  it('resolves slot tiers, deck sizes, flag tiers, pace badges, and dial offset', () => {
+    assert.equal(getVisibleAvatarCount(3), 3);
+    assert.equal(getVisibleAvatarCount(5), 4);
+    assert.equal(getVisibleAvatarCount(12), 5);
+
+    assert.match(getPlayerSlotTierInfo(3), /Quick Squad/);
+    assert.match(getPlayerSlotTierInfo(5), /Party Room/);
+    assert.match(getPlayerSlotTierInfo(10), /Arena Match/);
+    assert.match(getPlayerSlotTierInfo(20), /Mega Lobby/);
 
     assert.equal(getFannedDeckCount(5), 3);
     assert.equal(getFannedDeckCount(20), 4);
@@ -79,7 +95,7 @@ describe('customGameWizardHelpers', () => {
     assert.equal(getStopwatchDashOffset(60), Number((STOPWATCH_CIRCUMFERENCE * 0.5).toFixed(2)));
   });
 
-  it('renders CustomGameModal step 1 cleanly without inline styles or border-tg-separator', () => {
+  it('renders CustomGameModal without step counts, 3 summary tabs, or dark borders', () => {
     const html = renderToStaticMarkup(
       React.createElement(CustomGameModal, {
         isOpen: true,
@@ -88,10 +104,31 @@ describe('customGameWizardHelpers', () => {
       }),
     );
 
-    assert.ok(html.includes('Step 1 of 3 • Region'));
+    assert.ok(html.includes('Custom Mode'));
     assert.ok(html.includes('Where do we explore?'));
     assert.ok(html.includes('Continue to Flags'));
     assert.ok(html.includes('All World'));
+    assert.ok(!html.includes('Step 1 of'));
+    assert.ok(!html.includes('role="progressbar"'));
+    assert.ok(!html.includes('role="tablist"'));
+    assert.ok(!html.includes('border-tg-separator'));
+  });
+
+  it('renders GroupBattleCustomModal with slots step and no step counts or dark borders', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(GroupBattleCustomModal, {
+        isOpen: true,
+        onClose: () => {},
+        onStart: () => {},
+      }),
+    );
+
+    assert.ok(html.includes('Host Group Battle'));
+    assert.ok(html.includes('How many players?'));
+    assert.ok(html.includes('Continue to Region'));
+    assert.ok(!html.includes('Step 1 of'));
+    assert.ok(!html.includes('role="progressbar"'));
+    assert.ok(!html.includes('role="tablist"'));
     assert.ok(!html.includes('border-tg-separator'));
   });
 });

@@ -6,6 +6,10 @@ export interface PresetOption {
   subtitle: string;
 }
 
+export const SLOTS_MIN = 2;
+export const SLOTS_MAX = 20;
+export const SLOTS_STEP = 1;
+
 export const FLAG_COUNT_MIN = 5;
 export const FLAG_COUNT_MAX = 50;
 export const FLAG_COUNT_STEP = 5;
@@ -16,6 +20,13 @@ export const DURATION_STEP = 15;
 
 export const STOPWATCH_RADIUS = 50;
 export const STOPWATCH_CIRCUMFERENCE = 2 * Math.PI * STOPWATCH_RADIUS;
+
+export const SLOT_PRESET_OPTIONS: PresetOption[] = [
+  { value: 3, label: '3 Players', subtitle: 'Quick Squad' },
+  { value: 5, label: '5 Players', subtitle: 'Party Room' },
+  { value: 10, label: '10 Players', subtitle: 'Arena Match' },
+  { value: 20, label: '20 Players', subtitle: 'Mega Lobby' },
+];
 
 export const FLAG_PRESET_OPTIONS: PresetOption[] = [
   { value: 10, label: '10 Flags', subtitle: 'Quick Sprint' },
@@ -31,30 +42,6 @@ export const DURATION_PRESET_OPTIONS: PresetOption[] = [
   { value: 120, label: '120 sec', subtitle: 'Explorer' },
 ];
 
-export function getStepMeta(step: CustomWizardStep): {
-  counterLabel: string;
-  ctaLabel: string;
-} {
-  switch (step) {
-    case 1:
-      return {
-        counterLabel: 'Step 1 of 3 • Region',
-        ctaLabel: 'Continue to Flags',
-      };
-    case 2:
-      return {
-        counterLabel: 'Step 2 of 3 • Flags',
-        ctaLabel: 'Continue to Timer',
-      };
-    case 3:
-    default:
-      return {
-        counterLabel: 'Step 3 of 3 • Timer',
-        ctaLabel: 'Start Match',
-      };
-  }
-}
-
 export function clampAndSnapValue(value: number, min: number, max: number, step: number): number {
   const clamped = Math.max(min, Math.min(max, value));
   const snapped = Math.round((clamped - min) / step) * step + min;
@@ -65,6 +52,19 @@ export function getScrubberPercent(value: number, min: number, max: number): num
   if (max <= min) return 0;
   const clamped = Math.max(min, Math.min(max, value));
   return ((clamped - min) / (max - min)) * 100;
+}
+
+export function getPlayerSlotTierInfo(maxPlayers: number): string {
+  if (maxPlayers <= 3) return 'Quick Squad • Intimate clash';
+  if (maxPlayers <= 6) return 'Party Room • Fast lobby fill';
+  if (maxPlayers <= 12) return 'Arena Match • Group showdown';
+  return 'Mega Lobby • Full tournament';
+}
+
+export function getVisibleAvatarCount(maxPlayers: number): 3 | 4 | 5 {
+  if (maxPlayers <= 3) return 3;
+  if (maxPlayers <= 8) return 4;
+  return 5;
 }
 
 export function getFlagTierInfo(flagCount: number): string {
