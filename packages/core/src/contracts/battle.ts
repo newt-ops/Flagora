@@ -19,6 +19,12 @@ export interface BattleParticipant {
   pinsEarned?: number;
 }
 
+export interface CreateBattleOptions {
+  continent?: Continent;
+  flagCount?: number;
+  durationSeconds?: number;
+}
+
 export interface CreateGroupBattleOptions {
   maxPlayers?: number;
   continent?: Continent;

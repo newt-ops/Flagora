@@ -6,6 +6,7 @@ import type {
   JoinBattleRoomResponse,
   OpponentJoinedPayload,
   PlayerReadyResponse,
+  PlayerReadyBroadcastPayload,
   BattleCountdownPayload,
   BattleStartPayload,
   BattleErrorPayload,
@@ -39,6 +40,7 @@ export interface UseBattleSocketReturn {
   bothPlayersPresent: boolean;
   opponentJoined: OpponentJoinedPayload | null;
   isReady: boolean;
+  challengerReady: boolean;
   opponentReady: boolean;
   countdown: number | null;
   startPayload: BattleStartPayload | null;
@@ -67,6 +69,7 @@ export function useBattleSocket({
   const [bothPlayersPresent, setBothPlayersPresent] = useState(false);
   const [opponentJoined, setOpponentJoined] = useState<OpponentJoinedPayload | null>(null);
   const [isReady, setIsReady] = useState(false);
+  const [challengerReady, setChallengerReady] = useState(false);
   const [opponentReady, setOpponentReady] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [startPayload, setStartPayload] = useState<BattleStartPayload | null>(null);
@@ -89,12 +92,25 @@ export function useBattleSocket({
   }, [onBattleStart, onBattleFinished, onGroupBattleFinished]);
 
   useEffect(() => {
+    setBothPlayersPresent(false);
+    setOpponentJoined(null);
+    setIsReady(false);
+    setChallengerReady(false);
+    setOpponentReady(false);
+    setCountdown(null);
+    setStartPayload(null);
+    setOpponentProgress(null);
+    setFinishedPayload(null);
+    setGroupRankings([]);
+    setGroupPodium(null);
+    setGroupParticipants([]);
+    setError(null);
+
     if (!sessionToken || !battleId) {
       return;
     }
 
     setIsConnecting(true);
-    setError(null);
 
     const socket: TypedClientSocket = io(API_URL, {
       auth: { token: sessionToken },
@@ -139,8 +155,13 @@ export function useBattleSocket({
       setBothPlayersPresent(true);
     });
 
-    socket.on('battlePlayerReady', () => {
-      setOpponentReady(true);
+    socket.on('battlePlayerReady', (payload: PlayerReadyBroadcastPayload) => {
+      if (typeof payload.challengerReady === 'boolean') {
+        setChallengerReady(payload.challengerReady);
+      }
+      if (typeof payload.opponentReady === 'boolean') {
+        setOpponentReady(payload.opponentReady);
+      }
     });
 
     socket.on('battleCountdown', (payload: BattleCountdownPayload) => {
@@ -289,6 +310,7 @@ export function useBattleSocket({
     bothPlayersPresent,
     opponentJoined,
     isReady,
+    challengerReady,
     opponentReady,
     countdown,
     startPayload,

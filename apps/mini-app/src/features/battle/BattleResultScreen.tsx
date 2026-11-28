@@ -21,9 +21,11 @@ import {
 } from './battleHelpers.js';
 import { ConfettiCanvas } from '../../components/ui/ConfettiCanvas.js';
 import { AnimatedCounter } from '../../components/ui/AnimatedCounter.js';
+import { shareWithTelegramMarkup } from '../share/telegramShare.js';
 
 interface BattleResultScreenProps {
   battleId: string;
+  sessionToken?: string | null;
   finishedPayload?: BattleFinishedPayload | null;
   battleInfo?: BattleInfoResponse | null;
   currentUserId: number;
@@ -35,6 +37,7 @@ interface BattleResultScreenProps {
 
 export function BattleResultScreen({
   battleId,
+  sessionToken,
   finishedPayload,
   battleInfo,
   currentUserId,
@@ -56,20 +59,14 @@ export function BattleResultScreen({
   const handleShareGroupResults = () => {
     const text = formatGroupVictoryShareText(podium);
     const deepLink = getBattleDeepLink(battleId);
-    const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(deepLink)}&text=${encodeURIComponent(text)}`;
-    const telegramWebApp =
-      typeof window !== 'undefined'
-        ? (
-            window as unknown as {
-              Telegram?: { WebApp?: { openTelegramLink: (url: string) => void } };
-            }
-          ).Telegram?.WebApp
-        : undefined;
-    if (typeof telegramWebApp?.openTelegramLink === 'function') {
-      telegramWebApp.openTelegramLink(tgUrl);
-    } else if (typeof window !== 'undefined' && typeof window.open === 'function') {
-      window.open(tgUrl, '_blank');
-    }
+    shareWithTelegramMarkup({
+      sessionToken,
+      kind: 'battle_result',
+      targetId: battleId,
+      summaryText: text,
+      fallbackDeepLink: deepLink,
+      fallbackText: text,
+    });
     setCopiedShare(true);
     setTimeout(() => setCopiedShare(false), 2000);
   };
@@ -369,20 +366,14 @@ export function BattleResultScreen({
             opponentScore,
             true,
           );
-    const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(deepLink)}&text=${encodeURIComponent(text)}`;
-    const telegramWebApp =
-      typeof window !== 'undefined'
-        ? (
-            window as unknown as {
-              Telegram?: { WebApp?: { openTelegramLink: (url: string) => void } };
-            }
-          ).Telegram?.WebApp
-        : undefined;
-    if (typeof telegramWebApp?.openTelegramLink === 'function') {
-      telegramWebApp.openTelegramLink(tgUrl);
-    } else if (typeof window !== 'undefined' && typeof window.open === 'function') {
-      window.open(tgUrl, '_blank');
-    }
+    shareWithTelegramMarkup({
+      sessionToken,
+      kind: 'battle_result',
+      targetId: battleId,
+      summaryText: text,
+      fallbackDeepLink: deepLink,
+      fallbackText: text,
+    });
     setCopiedShare(true);
     setTimeout(() => setCopiedShare(false), 2000);
   };

@@ -1,12 +1,4 @@
-import {
-  Swords,
-  Play,
-  Clock,
-  Share2,
-  ArrowLeft,
-  AlertCircle,
-  Loader2,
-} from '../../components/ui/icons.js';
+import { Swords, Play, Clock, Share2, AlertCircle, Loader2 } from '../../components/ui/icons.js';
 import type { ChallengeInfoResponse } from '@flagora/core';
 import { isChallengeAcceptable, getInitials } from './challengeViewHelpers.js';
 
@@ -34,22 +26,11 @@ export function ChallengeLandingScreen({
 
   return (
     <div className="flex w-full max-w-md mx-auto flex-col items-center gap-4 text-tg-text">
-      <div className="flex w-full items-center justify-between">
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="flex h-10 w-10 items-center justify-center rounded-xl bg-tg-section text-tg-hint transition-colors hover:text-tg-text active:opacity-75"
-          aria-label="Back to Profile"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-
+      <div className="flex w-full items-center justify-center">
         <div className="flex items-center gap-2">
           <Swords className="h-5 w-5 text-tg-button" />
           <h1 className="text-lg font-bold text-tg-text">Friend Challenge</h1>
         </div>
-
-        <div className="h-10 w-10" />
       </div>
 
       <div className="flex w-full flex-col items-center rounded-2xl bg-tg-section p-6 text-center shadow-sm">

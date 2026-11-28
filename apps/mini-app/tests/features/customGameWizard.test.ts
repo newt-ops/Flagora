@@ -131,4 +131,21 @@ describe('customGameWizardHelpers', () => {
     assert.ok(!html.includes('role="tablist"'));
     assert.ok(!html.includes('border-tg-separator'));
   });
+
+  it('renders CustomGameModal in Live 1v1 Battle customization mode cleanly', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(CustomGameModal, {
+        isOpen: true,
+        onClose: () => {},
+        onStart: () => {},
+        title: 'Live 1v1 Battle',
+        ctaIcon: 'zap',
+        finalActionLabel: (flags, secs) => `Create 1v1 Battle (${flags} Flags • ${secs}s)`,
+      }),
+    );
+
+    assert.ok(html.includes('Live 1v1 Battle'));
+    assert.ok(html.includes('Where do we explore?'));
+    assert.ok(!html.includes('border-tg-separator'));
+  });
 });

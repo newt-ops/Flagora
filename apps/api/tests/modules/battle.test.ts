@@ -1556,5 +1556,64 @@ describe('battle invite, view, join and room presence', () => {
       await new Promise((resolve) => setTimeout(resolve, 80));
       assert.equal(bothCount, 2);
     });
+
+    it('creates 1v1 battles with custom specs and tracks per-player ready flags independently', async () => {
+      const challengerToken = createSessionToken(910001, TEST_SECRET);
+      const opponentToken = createSessionToken(910002, TEST_SECRET);
+
+      const created = await createBattle(910001, db, {
+        continent: 'oceania',
+        flagCount: 12,
+        durationSeconds: 45,
+      });
+
+      const infoBefore = await getBattleInfo(created.battleId, 910001, db);
+      assert.equal(infoBefore.continent, 'oceania');
+      assert.equal(infoBefore.totalFlags, 12);
+      assert.equal(infoBefore.durationSeconds, 45);
+      assert.equal(infoBefore.challengerReady, false);
+      assert.equal(infoBefore.opponentReady, false);
+
+      await joinBattle(created.battleId, 910002, db, io);
+
+      const cSocket = createClient(challengerToken);
+      const oSocket = createClient(opponentToken);
+      await Promise.all([
+        new Promise<void>((resolve) => cSocket.on('connect', () => resolve())),
+        new Promise<void>((resolve) => oSocket.on('connect', () => resolve())),
+      ]);
+      await Promise.all([
+        new Promise<void>((resolve) =>
+          cSocket.emit('joinBattleRoom', { battleId: created.battleId }, () => resolve()),
+        ),
+        new Promise<void>((resolve) =>
+          oSocket.emit('joinBattleRoom', { battleId: created.battleId }, () => resolve()),
+        ),
+      ]);
+
+      const readyEvents: Array<{ challengerReady?: boolean; opponentReady?: boolean }> = [];
+      cSocket.on('battlePlayerReady', (p) => readyEvents.push(p));
+
+      const startPromise = new Promise<BattleStartPayload>((resolve) =>
+        cSocket.on('battleStart', (p) => resolve(p)),
+      );
+
+      await new Promise<void>((resolve) =>
+        cSocket.emit('playerReady', { battleId: created.battleId }, () => resolve()),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 40));
+
+      assert.equal(readyEvents.length, 1);
+      assert.equal(readyEvents[0].challengerReady, true);
+      assert.equal(readyEvents[0].opponentReady, false);
+
+      await new Promise<void>((resolve) =>
+        oSocket.emit('playerReady', { battleId: created.battleId }, () => resolve()),
+      );
+
+      const started = await startPromise;
+      assert.equal(started.flags.length, 12);
+      assert.equal(started.runDurationMs, 45000);
+    });
   });
 });

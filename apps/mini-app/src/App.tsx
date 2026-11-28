@@ -95,6 +95,9 @@ export function App() {
     null,
   );
   const [isStartingBattle, setIsStartingBattle] = useState(false);
+  const [lastBattleConfig, setLastBattleConfig] = useState<
+    { continent?: string; flagCount?: number; durationSeconds?: number } | undefined
+  >(undefined);
   const [isStartingGroupBattle, setIsStartingGroupBattle] = useState(false);
   const [isLoadingBattleInfo, setIsLoadingBattleInfo] = useState(false);
   const [isStreakModalOpen, setIsStreakModalOpen] = useState(false);
@@ -107,6 +110,7 @@ export function App() {
     bothPlayersPresent: isBattleBothPresent,
     opponentJoined: battleOpponentJoined,
     isReady: isBattleReady,
+    challengerReady: isBattleChallengerReady,
     opponentReady: isBattleOpponentReady,
     countdown: battleCountdown,
     startPayload: battleStartPayload,
@@ -425,7 +429,7 @@ export function App() {
     if (!activeChallengeId || !lastResult) {
       return;
     }
-    shareChallenge(activeChallengeId, lastResult.totalScore);
+    shareChallenge(activeChallengeId, lastResult.totalScore, undefined, sessionToken);
   };
 
   const handleFinishGame = async (result: FinishRunResponse) => {
@@ -450,14 +454,19 @@ export function App() {
     setScreen('results');
   };
 
-  const handleStartBattle = async () => {
+  const handleStartBattle = async (config?: {
+    continent?: 'world' | 'africa' | 'asia' | 'europe' | 'americas' | 'oceania';
+    flagCount?: number;
+    durationSeconds?: number;
+  }) => {
     if (!sessionToken) {
       return;
     }
     setStartError(null);
     setIsStartingBattle(true);
+    setLastBattleConfig(config);
     try {
-      const response = await createBattle(sessionToken);
+      const response = await createBattle(sessionToken, config);
       setActiveBattleId(response.battleId);
       const info = await getBattleInfo(sessionToken, response.battleId);
       setActiveBattleInfo(info);
@@ -499,7 +508,16 @@ export function App() {
     setActiveBattleStart(null);
     setActiveBattleFinished(null);
     try {
-      const response = await createBattle(sessionToken);
+      const response = await createBattle(
+        sessionToken,
+        lastBattleConfig as
+          | {
+              continent?: 'world' | 'africa' | 'asia' | 'europe' | 'americas' | 'oceania';
+              flagCount?: number;
+              durationSeconds?: number;
+            }
+          | undefined,
+      );
       setActiveBattleId(response.battleId);
       const info = await getBattleInfo(sessionToken, response.battleId);
       setActiveBattleInfo(info);
@@ -544,11 +562,18 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    return syncTelegramBackButton(
-      screen !== 'profile' || activeTab !== 'play',
-      handleBackToProfile,
-    );
-  }, [screen, activeTab]);
+    return syncTelegramBackButton(screen !== 'profile' || activeTab !== 'play', () => {
+      if (
+        screen === 'battle_lobby' &&
+        activeBattleInfo?.isGroupBattle &&
+        activeBattleInfo.hostUserId !== profile?.telegramUserId
+      ) {
+        void leaveGroupLobby().finally(handleBackToProfile);
+      } else {
+        handleBackToProfile();
+      }
+    });
+  }, [screen, activeTab, activeBattleInfo, profile?.telegramUserId, leaveGroupLobby]);
 
   useEffect(() => {
     if (
@@ -779,6 +804,7 @@ export function App() {
         profile && (
           <BattleLobbyScreen
             battleId={activeBattleId}
+            sessionToken={sessionToken}
             battleInfo={activeBattleInfo}
             currentUserId={profile.telegramUserId}
             bothPlayersPresent={
@@ -787,14 +813,8 @@ export function App() {
             }
             opponentJoinedPayload={battleOpponentJoined}
             isReady={isBattleReady}
-            opponentReady={
-              isBattleOpponentReady ||
-              Boolean(
-                activeBattleInfo?.challengerUserId === profile.telegramUserId
-                  ? activeBattleInfo?.opponentReady
-                  : activeBattleInfo?.challengerReady,
-              )
-            }
+            challengerReady={isBattleChallengerReady || Boolean(activeBattleInfo?.challengerReady)}
+            opponentReady={isBattleOpponentReady || Boolean(activeBattleInfo?.opponentReady)}
             countdown={battleCountdown}
             onReady={sendBattleReady}
             onBack={handleBackToProfile}
@@ -848,6 +868,7 @@ export function App() {
       {screen === 'battle_result' && activeBattleId && profile && (
         <BattleResultScreen
           battleId={activeBattleId}
+          sessionToken={sessionToken}
           finishedPayload={activeBattleFinished || battleFinishedPayload}
           battleInfo={activeBattleInfo}
           currentUserId={profile.telegramUserId}

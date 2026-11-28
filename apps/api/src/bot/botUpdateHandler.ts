@@ -25,6 +25,7 @@ import {
   BattleAlreadyStartedError,
 } from '../modules/battle/battleTypes.js';
 import type { TypedSocketServer } from '../realtime/socketTypes.js';
+import { buildShareMessage } from '../modules/share/shareService.js';
 
 export function formatGroupLobbyMessage(
   battle: BattleSession,
@@ -96,8 +97,60 @@ export function buildMainMenuKeyboard(frontendUrl: string): InlineKeyboardButton
   ];
 }
 
+export interface TelegramUserPayload {
+  id?: number | string;
+  is_bot?: boolean;
+  username?: string;
+  first_name?: string;
+}
+
+export interface TelegramMessagePayload {
+  message_id?: number;
+  chat: {
+    id: number | string;
+    type?: string;
+  };
+  from?: TelegramUserPayload;
+  text?: string;
+  new_chat_members?: TelegramUserPayload[];
+  new_chat_participant?: TelegramUserPayload;
+  successful_payment?: {
+    currency?: string;
+    total_amount?: number;
+    invoice_payload?: string;
+    telegram_payment_charge_id?: string;
+  };
+}
+
+export interface TelegramUpdatePayload {
+  inline_query?: {
+    id?: string;
+    query?: string;
+    from?: TelegramUserPayload;
+  };
+  callback_query?: {
+    id?: string;
+    data?: string;
+    from?: TelegramUserPayload;
+    message?: {
+      message_id?: number;
+      chat?: {
+        id?: number | string;
+      };
+    };
+  };
+  pre_checkout_query?: {
+    id: string;
+    currency?: string;
+    total_amount?: number;
+    invoice_payload?: string;
+    from?: TelegramUserPayload;
+  };
+  message?: TelegramMessagePayload;
+}
+
 export async function handleTelegramUpdate(
-  update: any,
+  update: TelegramUpdatePayload,
   db: Db,
   options?: HandleUpdateOptions,
 ): Promise<HandleUpdateResult> {
@@ -118,6 +171,77 @@ export async function handleTelegramUpdate(
   try {
     if (!update || typeof update !== 'object') {
       return { handled: false, action: 'ignored_invalid_payload' };
+    }
+
+    if (update.inline_query) {
+      const iq = update.inline_query;
+      const queryId = iq.id;
+      const rawQuery = typeof iq.query === 'string' ? iq.query.trim() : '';
+      const token = botToken ?? process.env.TELEGRAM_BOT_TOKEN;
+      const base = apiBaseUrl ?? process.env.TELEGRAM_API_BASE_URL ?? 'https://api.telegram.org';
+      if (queryId && token) {
+        let sharePayload = buildShareMessage(
+          {
+            kind: 'referral',
+            targetId: String(iq.from?.id ?? ''),
+          },
+          cleanUsername,
+        );
+        if (rawQuery.startsWith('battle_')) {
+          sharePayload = buildShareMessage(
+            {
+              kind: 'battle',
+              targetId: rawQuery.slice('battle_'.length),
+            },
+            cleanUsername,
+          );
+        } else if (rawQuery.startsWith('ch_')) {
+          sharePayload = buildShareMessage(
+            {
+              kind: 'challenge',
+              targetId: rawQuery,
+            },
+            cleanUsername,
+          );
+        } else if (rawQuery.startsWith('ref_')) {
+          sharePayload = buildShareMessage(
+            {
+              kind: 'referral',
+              targetId: rawQuery.slice('ref_'.length),
+            },
+            cleanUsername,
+          );
+        }
+
+        await fetch(`${base}/bot${token}/answerInlineQuery`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            inline_query_id: queryId,
+            cache_time: 10,
+            is_personal: true,
+            results: [
+              {
+                type: 'article',
+                id: rawQuery || `flagora_${iq.from?.id ?? 'share'}`,
+                title: sharePayload.title,
+                description: sharePayload.description,
+                input_message_content: {
+                  message_text: sharePayload.htmlText,
+                  parse_mode: 'HTML',
+                  link_preview_options: { is_disabled: true },
+                },
+                reply_markup: {
+                  inline_keyboard: [
+                    [{ text: sharePayload.buttonText, url: sharePayload.deepLink }],
+                  ],
+                },
+              },
+            ],
+          }),
+        }).catch(() => undefined);
+      }
+      return { handled: true, action: 'inline_query' };
     }
 
     // 1. Callback query handling
@@ -235,7 +359,7 @@ export async function handleTelegramUpdate(
           'Join me on Flagora and test your flag knowledge in live battles! 🚩🌍',
         );
         const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(inviteLink)}&text=${shareText}`;
-        const inviteText = `🎁 <b>Invite Friends & Earn Rewards!</b>\n\nInvite your friends to Flagora and earn <b>+100 Pins</b> 🪙 for each friend who joins!\nYour friend also gets a <b>+50 Pin</b> welcome bonus.\n\n🔗 <b>Your Personal Invite Link:</b>\n<code>${inviteLink}</code>`;
+        const inviteText = `🎁 <b>Invite Friends & Earn Rewards!</b>\n\nInvite your friends to Flagora and earn <b>+100 Pins</b> 🪙 for each friend who joins!\nYour friend also gets a <b>+50 Pin</b> welcome bonus.\n\n👉 <a href="${inviteLink}">Tap here to join Flagora</a>`;
         await editTelegramMessage({
           chatId,
           messageId,
@@ -481,12 +605,12 @@ export async function handleTelegramUpdate(
       (message?.new_chat_participant ? [message.new_chat_participant] : []);
     if (Array.isArray(newMembers) && newMembers.length > 0) {
       const isBotAdded = newMembers.some(
-        (m: any) =>
+        (m: TelegramUserPayload) =>
           m?.is_bot &&
           (m?.username?.toLowerCase() === cleanUsername.toLowerCase() ||
             (options?.botUserId && m?.id === options?.botUserId)),
       );
-      if (isBotAdded) {
+      if (isBotAdded && message?.chat?.id !== undefined) {
         const chatId = Number(message.chat.id);
         const welcomeGroupText = `👋 <b>Hello everyone! I'm Flagora!</b> 🚩\n\nI host real-time multiplayer flag trivia battles right here in your group!\n\n⚔️ <b>Group Commands:</b>\n• <code>/battle</code> — Start a multiplayer flag battle\n• <code>/battle 5</code> — Custom player limit (e.g. 2, 5, 10)\n• <code>/help</code> — How to play\n• <code>/play</code> — Launch Flagora Mini App\n\nOr mention me anytime: @${cleanUsername} battle! 🏆`;
         await sendTelegramMessage({
@@ -810,7 +934,7 @@ export async function handleTelegramUpdate(
           'Join me on Flagora and test your flag knowledge in live battles! 🚩🌍',
         );
         const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(inviteLink)}&text=${shareText}`;
-        const inviteText = `🎁 <b>Invite Friends & Earn Rewards!</b>\n\nInvite your friends to Flagora and earn <b>+100 Pins</b> 🪙 for each friend who joins!\nYour friend also gets a <b>+50 Pin</b> welcome bonus.\n\n🔗 <b>Your Personal Invite Link:</b>\n<code>${inviteLink}</code>`;
+        const inviteText = `🎁 <b>Invite Friends & Earn Rewards!</b>\n\nInvite your friends to Flagora and earn <b>+100 Pins</b> 🪙 for each friend who joins!\nYour friend also gets a <b>+50 Pin</b> welcome bonus.\n\n👉 <a href="${inviteLink}">Tap here to join Flagora</a>`;
         await sendTelegramMessage({
           chatId,
           text: inviteText,

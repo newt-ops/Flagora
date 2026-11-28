@@ -36,7 +36,7 @@ interface PlayScreenProps {
   onPlayPractice: () => void;
   onStartDaily: () => void;
   onChallengeFriend: () => void;
-  onBattleFriend: () => void;
+  onBattleFriend: (config?: CustomGameConfig) => void;
   onStartGroupBattle?: (config: GroupBattleCustomConfig) => void;
   onStartCustomGame?: (config: CustomGameConfig) => void;
   onViewDailyLeaderboard: () => void;
@@ -78,6 +78,7 @@ export function PlayScreen({
   isStartingGroupBattle = false,
 }: PlayScreenProps) {
   const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
+  const [isLiveBattleModalOpen, setIsLiveBattleModalOpen] = useState(false);
   const [isGroupCustomModalOpen, setIsGroupCustomModalOpen] = useState(false);
   const displayName = getDisplayName(profile);
   const firstName = profile.firstName || displayName;
@@ -296,7 +297,7 @@ export function PlayScreen({
           </div>
           <button
             type="button"
-            onClick={onBattleFriend}
+            onClick={() => setIsLiveBattleModalOpen(true)}
             disabled={isStartingBattle}
             className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-tg-button font-bold text-tg-button-text shadow-sm transition-all hover:opacity-90 active:scale-[0.98] active:opacity-75 disabled:pointer-events-none disabled:opacity-50"
           >
@@ -305,7 +306,7 @@ export function PlayScreen({
             ) : (
               <Zap className="h-3.5 w-3.5 shrink-0" />
             )}
-            <span>{isStartingBattle ? 'Creating Battle...' : 'Battle Live'}</span>
+            <span>{isStartingBattle ? 'Creating Battle...' : 'Customize & Battle Live'}</span>
           </button>
         </div>
 
@@ -382,6 +383,19 @@ export function PlayScreen({
           onStartCustomGame?.(config);
         }}
         loading={isStarting}
+      />
+
+      <CustomGameModal
+        isOpen={isLiveBattleModalOpen}
+        onClose={() => setIsLiveBattleModalOpen(false)}
+        onStart={(config) => {
+          setIsLiveBattleModalOpen(false);
+          onBattleFriend(config);
+        }}
+        loading={isStartingBattle}
+        title="Live 1v1 Battle"
+        ctaIcon="zap"
+        finalActionLabel={(flags, secs) => `Create 1v1 Battle (${flags} Flags • ${secs}s)`}
       />
 
       <GroupBattleCustomModal

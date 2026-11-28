@@ -1,11 +1,18 @@
-import { getBattleDeepLink, type BattleInfoResponse, type BattleWinner } from '@flagora/core';
+import {
+  getBattleDeepLink,
+  CONTINENT_LABELS,
+  type BattleInfoResponse,
+  type BattleWinner,
+  type Continent,
+} from '@flagora/core';
+import {
+  buildFallbackShareUrl,
+  copyMaskedInviteLink,
+  shareWithTelegramMarkup,
+} from '../share/telegramShare.js';
 export { getBattleDeepLink };
 
 export type BattleViewerPerspective = 'won' | 'lost' | 'tie' | 'spectator';
-
-interface TelegramWebApp {
-  openTelegramLink?: (url: string) => void;
-}
 
 export function getBattleStartParam(
   search?: string,
@@ -89,42 +96,67 @@ export function getBattleStartParam(
   return null;
 }
 
-export function formatBattleShareText(): string {
-  return 'Battle me live in Flagora! Who knows flags best?';
+export function formatBattleShareText(options?: {
+  isGroupBattle?: boolean;
+  continent?: Continent;
+  flagCount?: number;
+  durationSeconds?: number;
+  maxPlayers?: number;
+}): string {
+  if (!options) {
+    return 'Battle me live in Flagora! Who knows flags best?';
+  }
+  const region = options.continent
+    ? (CONTINENT_LABELS[options.continent] ?? options.continent)
+    : 'All World';
+  const flags = options.flagCount ?? 10;
+  const secs = options.durationSeconds ?? 60;
+  if (options.isGroupBattle) {
+    const slots = options.maxPlayers ?? 5;
+    return `Join my Flagora Group Battle (${region} • ${flags} Flags • ${secs}s • ${slots} Players)! Tap to join the lobby.`;
+  }
+  return `Battle me live in Flagora (${region} • ${flags} Flags • ${secs}s)! Tap to accept the duel.`;
 }
 
 export function getTelegramBattleShareUrl(deepLink: string, text: string): string {
-  return `https://t.me/share/url?url=${encodeURIComponent(deepLink)}&text=${encodeURIComponent(text)}`;
+  return buildFallbackShareUrl(deepLink, text);
 }
 
-export function shareBattle(battleId: string, botUsername?: string): void {
+export function shareBattle(
+  battleId: string,
+  botUsername?: string,
+  options?: {
+    sessionToken?: string | null;
+    isGroupBattle?: boolean;
+    continent?: Continent;
+    flagCount?: number;
+    durationSeconds?: number;
+    maxPlayers?: number;
+  },
+): void {
   const deepLink = getBattleDeepLink(battleId, botUsername);
-  const text = formatBattleShareText();
-  const shareUrl = getTelegramBattleShareUrl(deepLink, text);
-
-  const telegramWebApp =
-    typeof window !== 'undefined'
-      ? (window as unknown as { Telegram?: { WebApp?: TelegramWebApp } }).Telegram?.WebApp
-      : undefined;
-
-  if (typeof telegramWebApp?.openTelegramLink === 'function') {
-    telegramWebApp.openTelegramLink(shareUrl);
-  } else if (typeof window !== 'undefined' && typeof window.open === 'function') {
-    window.open(shareUrl, '_blank');
-  }
+  const text = formatBattleShareText(options);
+  shareWithTelegramMarkup({
+    sessionToken: options?.sessionToken,
+    kind: options?.isGroupBattle ? 'group_battle' : 'battle',
+    targetId: battleId,
+    continent: options?.continent,
+    flagCount: options?.flagCount,
+    durationSeconds: options?.durationSeconds,
+    maxPlayers: options?.maxPlayers,
+    fallbackDeepLink: deepLink,
+    fallbackText: text,
+  });
 }
 
-export async function copyBattleLink(battleId: string, botUsername?: string): Promise<boolean> {
+export async function copyBattleLink(
+  battleId: string,
+  botUsername?: string,
+  label?: string,
+  headline?: string,
+): Promise<boolean> {
   const deepLink = getBattleDeepLink(battleId, botUsername);
-  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(deepLink);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  return false;
+  return copyMaskedInviteLink(label || '⚔️ Join Live Battle in Flagora', deepLink, headline);
 }
 
 export function getBattleViewerPerspective(

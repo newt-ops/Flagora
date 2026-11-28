@@ -1,17 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
 import {
-  Timer,
   Zap,
   Check,
   CheckCircle2,
-  X,
   WifiOff,
   Loader2,
-  Sparkles,
   Trophy,
   Crown,
   Medal,
   Award,
+  Timer,
 } from '../../components/ui/icons.js';
 import {
   calculateComboMultiplier,
@@ -25,6 +23,7 @@ import {
 } from '@flagora/core';
 import { triggerHaptic } from '../../telegram/haptics.js';
 import { ConfirmationModal } from '../../components/ui/ConfirmationModal.js';
+import { PlayTimerBar, PlayFlagStage, type PlayFeedbackState } from '../game/SharedPlayArena.js';
 
 interface LiveBattleScreenProps {
   battleStart: BattleStartPayload;
@@ -55,11 +54,7 @@ export function LiveBattleScreen({
   const [runningScore, setRunningScore] = useState(0);
   const [comboCount, setComboCount] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{
-    correct: boolean;
-    pointsThisFlag: number;
-    isTier4?: boolean;
-  } | null>(null);
+  const [feedback, setFeedback] = useState<PlayFeedbackState | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [timeLeftMs, setTimeLeftMs] = useState(battleStart.runDurationMs);
   const [timeExpired, setTimeExpired] = useState(false);
@@ -136,6 +131,7 @@ export function LiveBattleScreen({
       correct: isOptimisticCorrect,
       pointsThisFlag,
       isTier4: optimisticTier4,
+      correctCountryName: correctCountry?.name,
     });
 
     pendingCountRef.current += 1;
@@ -189,9 +185,9 @@ export function LiveBattleScreen({
         </div>
       )}
 
-      <div className="flex w-full flex-col gap-2 rounded-2xl bg-tg-section p-3.5 shadow-sm">
+      <div className="flex w-full flex-col gap-3 rounded-2xl bg-tg-section p-4 shadow-sm">
         {isGroupBattle ? (
-          <div className="flex flex-col gap-2 border-b border-tg-separator/30 pb-2.5">
+          <div className="flex flex-col gap-2 rounded-xl bg-tg-secondary-bg p-2.5">
             <div className="flex items-center justify-between">
               <div className="flex flex-col">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold text-tg-hint">
@@ -255,7 +251,7 @@ export function LiveBattleScreen({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2 border-b border-tg-separator/30 pb-2.5">
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-tg-secondary-bg p-2.5">
             <div className="flex flex-col">
               <div className="flex items-center gap-1 text-[11px] font-semibold text-tg-hint">
                 <span>You</span>
@@ -313,43 +309,12 @@ export function LiveBattleScreen({
           </div>
         )}
 
-        <div className={timerSeconds <= 10 ? 'animate-pulse-urgent rounded-xl p-1 -m-1' : ''}>
-          <div className="flex items-center justify-between text-[11px] font-medium text-tg-hint">
-            <span className="flex items-center gap-1">
-              <Timer className="h-3 w-3" />
-              <span>Battle Timer</span>
-            </span>
-            <div className="flex items-center gap-2">
-              <span
-                className={timerSeconds <= 10 ? 'font-bold text-tg-destructive' : 'text-tg-text'}
-              >
-                {timerSeconds}s
-              </span>
-              {onForfeit && (
-                <button
-                  type="button"
-                  onClick={() => setIsForfeitConfirmOpen(true)}
-                  className="rounded px-1.5 py-0.5 text-[10px] font-semibold text-tg-hint hover:text-tg-destructive hover:bg-tg-destructive/10 transition-colors"
-                >
-                  Forfeit
-                </button>
-              )}
-            </div>
-          </div>
-
-          <svg className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-tg-secondary-bg">
-            <rect
-              x="0"
-              y="0"
-              width={`${timerPercentage}%`}
-              height="100%"
-              rx="3"
-              className={`transition-all duration-100 ease-linear ${
-                timerSeconds <= 10 ? 'fill-tg-destructive' : 'fill-tg-button'
-              }`}
-            />
-          </svg>
-        </div>
+        <PlayTimerBar
+          timerSeconds={timerSeconds}
+          timerPercentage={timerPercentage}
+          label="Battle Timer"
+          onForfeitClick={onForfeit ? () => setIsForfeitConfirmOpen(true) : undefined}
+        />
       </div>
 
       {timeExpired ? (
@@ -410,7 +375,7 @@ export function LiveBattleScreen({
           </div>
 
           <div className="flex w-full flex-col gap-2 rounded-2xl bg-tg-section p-4 shadow-sm">
-            <div className="flex items-center justify-between border-b border-tg-separator/30 pb-2">
+            <div className="flex items-center justify-between pb-1">
               <div className="flex items-center gap-1.5">
                 <Trophy className="h-4 w-4 text-tg-button" />
                 <span className="text-xs font-bold uppercase tracking-wider text-tg-text">
@@ -531,7 +496,7 @@ export function LiveBattleScreen({
               </div>
             )}
 
-            <div className="mt-2 flex flex-col items-center gap-2 border-t border-tg-separator/30 pt-3">
+            <div className="mt-2 flex flex-col items-center gap-2 rounded-xl bg-tg-secondary-bg p-3">
               <span className="flex items-center gap-1.5 text-[11px] text-tg-hint">
                 <Loader2 className="h-3 w-3 animate-spin text-tg-button" />
                 Results will display automatically once all finish
@@ -550,72 +515,15 @@ export function LiveBattleScreen({
         </div>
       ) : (
         currentFlag && (
-          <div className="flex w-full flex-col items-center gap-4">
-            <div
-              key={currentFlagIndex}
-              className="flex aspect-[3/2] w-full items-center justify-center overflow-hidden rounded-2xl bg-tg-section p-6 shadow-sm animate-slide-up"
-            >
-              <span
-                className={`fi fi-${currentFlag.isoCode.toLowerCase()} text-8xl rounded-lg shadow-sm`}
-              />
-            </div>
-
-            {feedback && (
-              <div className="flex items-center gap-2 text-xs font-semibold animate-scale-pop">
-                {feedback.correct ? (
-                  <>
-                    <span className="flex items-center gap-1 text-tg-button">
-                      <Check className="h-3.5 w-3.5" />
-                      <span>+{feedback.pointsThisFlag} pts</span>
-                    </span>
-                    {feedback.isTier4 && (
-                      <span
-                        data-testid="tier4-mastery-flourish"
-                        className="inline-flex items-center gap-1 rounded-full bg-tg-button/15 px-2 py-0.5 text-[11px] font-bold text-tg-button animate-float"
-                      >
-                        <Sparkles className="h-3 w-3 text-tg-button" />
-                        <span>Tier 4 Mastery</span>
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  <span className="flex items-center gap-1 text-tg-destructive">
-                    <X className="h-3.5 w-3.5" />
-                    <span>+0 pts</span>
-                  </span>
-                )}
-              </div>
-            )}
-
-            <div className="grid w-full grid-cols-2 gap-2.5">
-              {currentFlag.choices.map((choice: string) => {
-                const isSelected = selectedChoice === choice;
-                let buttonStyle = 'bg-tg-section text-tg-text shadow-sm hover:opacity-90';
-
-                if (isSelected) {
-                  if (feedback) {
-                    buttonStyle = feedback.correct
-                      ? 'bg-tg-button text-tg-button-text font-bold animate-scale-pop shadow-md ring-2 ring-tg-button/50'
-                      : 'bg-tg-destructive text-tg-button-text font-bold animate-shake-subtle ring-2 ring-tg-destructive/50';
-                  } else {
-                    buttonStyle = 'bg-tg-button text-tg-button-text font-bold animate-scale-pop';
-                  }
-                }
-
-                return (
-                  <button
-                    key={choice}
-                    type="button"
-                    onClick={() => void handleSelectChoice(choice)}
-                    disabled={isSubmitting || timeExpired}
-                    className={`flex min-h-14 items-center justify-center rounded-xl p-3 text-center text-sm font-medium transition-all duration-150 active:scale-[0.98] disabled:pointer-events-none ${buttonStyle}`}
-                  >
-                    <span className="line-clamp-2">{choice}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <PlayFlagStage
+            flagKey={currentFlagIndex}
+            isoCode={currentFlag.isoCode}
+            choices={currentFlag.choices}
+            selectedChoice={selectedChoice}
+            feedback={feedback}
+            disabled={isSubmitting || timeExpired}
+            onSelectChoice={handleSelectChoice}
+          />
         )
       )}
       <ConfirmationModal

@@ -13,6 +13,7 @@ import type {
   AcceptChallengeResponse,
   ChallengeInfoResponse,
   CreateBattleResponse,
+  CreateBattleOptions,
   BattleInfoResponse,
   JoinBattleResponse,
   BattleSession,
@@ -461,12 +462,27 @@ export async function rematchChallenge(
   return response.json();
 }
 
-export async function createBattle(sessionToken: string): Promise<CreateBattleResponse> {
+export async function createBattle(
+  sessionToken: string,
+  options?: CreateBattleOptions,
+): Promise<CreateBattleResponse> {
+  const payload = options
+    ? {
+        ...(options.continent ? { continent: options.continent } : {}),
+        ...(typeof options.flagCount === 'number' ? { flagCount: options.flagCount } : {}),
+        ...(typeof options.durationSeconds === 'number'
+          ? { durationSeconds: options.durationSeconds }
+          : {}),
+      }
+    : undefined;
+
   const response = await fetch(`${API_URL}/api/battles`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${sessionToken}`,
+      ...(payload ? { 'Content-Type': 'application/json' } : {}),
     },
+    body: payload ? JSON.stringify(payload) : undefined,
   });
 
   if (!response.ok) {
@@ -800,6 +816,37 @@ export async function fetchProStatus(sessionToken: string): Promise<ProStatusRes
       void 0;
     }
     throw new Error(message);
+  }
+
+  return response.json();
+}
+
+export interface PrepareShareRequest {
+  kind: 'battle' | 'group_battle' | 'battle_result' | 'challenge' | 'referral';
+  targetId: string;
+  continent?: string;
+  flagCount?: number;
+  durationSeconds?: number;
+  maxPlayers?: number;
+  score?: number;
+  summaryText?: string;
+}
+
+export async function prepareTelegramShareMessage(
+  sessionToken: string,
+  payload: PrepareShareRequest,
+): Promise<{ available: boolean; preparedMessageId?: string; deepLink?: string }> {
+  const response = await fetch(`${API_URL}/api/share/prepare`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${sessionToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    return { available: false };
   }
 
   return response.json();

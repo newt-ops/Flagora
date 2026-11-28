@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Continent } from '@flagora/core';
 import { getCountriesByContinent } from '@flagora/core';
-import { Play, ArrowRight } from '../../components/ui/icons.js';
+import { Play, ArrowRight, Zap } from '../../components/ui/icons.js';
 import { ButtonLoader } from '../../components/ui/ButtonLoader.js';
 import { AnimatedModal } from '../../components/ui/AnimatedModal.js';
 import {
@@ -27,6 +27,9 @@ interface CustomGameModalProps {
   onClose: () => void;
   onStart: (config: CustomGameConfig) => void;
   loading?: boolean;
+  title?: string;
+  ctaIcon?: 'play' | 'zap';
+  finalActionLabel?: (flagCount: number, durationSeconds: number) => string;
 }
 
 type SoloStep = 'region' | 'flags' | 'timer';
@@ -37,6 +40,9 @@ export function CustomGameModal({
   onClose,
   onStart,
   loading = false,
+  title = 'Custom Mode',
+  ctaIcon = 'play',
+  finalActionLabel,
 }: CustomGameModalProps) {
   const [stepIndex, setStepIndex] = useState(0);
   const [slideDirection, setSlideDirection] = useState<'none' | 'forward' | 'backward'>('none');
@@ -92,12 +98,15 @@ export function CustomGameModal({
     onStart({ continent, flagCount: effectiveFlagCount, durationSeconds });
   };
 
+  const defaultFinalLabel = `Start ${flagCount} Flags (${durationSeconds}s)`;
   const ctaLabel =
     currentStep === 'region'
       ? 'Continue to Flags'
       : currentStep === 'flags'
         ? 'Continue to Timer'
-        : `Start ${flagCount} Flags (${durationSeconds}s)`;
+        : finalActionLabel
+          ? finalActionLabel(flagCount, durationSeconds)
+          : defaultFinalLabel;
 
   const slideAnimationClass =
     slideDirection === 'forward'
@@ -113,7 +122,7 @@ export function CustomGameModal({
       hideHeader
       borderless
       maxWidthClass="max-w-[404px]"
-      ariaLabel="Custom Mode"
+      ariaLabel={title}
       footer={
         <button
           type="button"
@@ -125,16 +134,22 @@ export function CustomGameModal({
           {loading ? (
             <ButtonLoader className="text-tg-button-text" />
           ) : isFinalStep ? (
-            <Play className="w-4 h-4 fill-current shrink-0" />
+            ctaIcon === 'zap' ? (
+              <Zap className="w-4 h-4 shrink-0" />
+            ) : (
+              <Play className="w-4 h-4 fill-current shrink-0" />
+            )
           ) : (
             <ArrowRight className="w-4 h-4 shrink-0" />
           )}
-          <span>{loading ? 'Starting Game...' : ctaLabel}</span>
+          <span>
+            {loading ? (ctaIcon === 'zap' ? 'Creating Battle...' : 'Starting Game...') : ctaLabel}
+          </span>
         </button>
       }
     >
       <WizardModalHeader
-        title="Custom Mode"
+        title={title}
         canGoBack={stepIndex > 0}
         onBack={() => goToIndex(stepIndex - 1)}
         onReset={handleResetAll}

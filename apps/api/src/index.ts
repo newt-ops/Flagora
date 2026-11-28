@@ -59,6 +59,10 @@ import {
 } from './modules/challenge/challengeTypes.js';
 import { createBattle, getBattleInfo, joinBattle } from './modules/battle/battleService.js';
 import {
+  saveTelegramPreparedShareMessage,
+  type PreparedShareKind,
+} from './modules/share/shareService.js';
+import {
   createGroupLobby,
   joinGroupLobby,
   leaveGroupLobby,
@@ -743,10 +747,77 @@ async function bootstrap() {
           return;
         }
 
-        const battle = await createBattle(telegramUserId, db);
+        const continent = typeof req.body?.continent === 'string' ? req.body.continent : undefined;
+        const flagCount = typeof req.body?.flagCount === 'number' ? req.body.flagCount : undefined;
+        const durationSeconds =
+          typeof req.body?.durationSeconds === 'number' ? req.body.durationSeconds : undefined;
+
+        const battle = await createBattle(telegramUserId, db, {
+          continent: continent as
+            'world' | 'africa' | 'asia' | 'europe' | 'americas' | 'oceania' | undefined,
+          flagCount,
+          durationSeconds,
+        });
         res.status(200).json(battle);
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Failed to create battle';
+        res.status(500).json({ error: 'Internal server error', message });
+      }
+    },
+  );
+
+  app.post(
+    '/api/share/prepare',
+    sessionMiddleware,
+    rateLimit({ endpoint: 'share_prepare', limit: 60, windowSeconds: 60 }),
+    async (req: AuthenticatedSessionRequest, res) => {
+      try {
+        const telegramUserId = req.sessionUser?.telegramUserId;
+        if (!telegramUserId) {
+          res.status(401).json({ error: 'Unauthorized', message: 'Missing session user' });
+          return;
+        }
+
+        const kind = req.body?.kind as PreparedShareKind | undefined;
+        const targetId = typeof req.body?.targetId === 'string' ? req.body.targetId.trim() : '';
+        const allowedKinds: PreparedShareKind[] = [
+          'battle',
+          'group_battle',
+          'battle_result',
+          'challenge',
+          'referral',
+        ];
+        if (!kind || !allowedKinds.includes(kind) || !targetId) {
+          res
+            .status(400)
+            .json({ error: 'Bad request', message: 'Valid kind and targetId required' });
+          return;
+        }
+
+        const result = await saveTelegramPreparedShareMessage(telegramUserId, {
+          kind,
+          targetId,
+          continent: req.body?.continent,
+          flagCount: typeof req.body?.flagCount === 'number' ? req.body.flagCount : undefined,
+          durationSeconds:
+            typeof req.body?.durationSeconds === 'number' ? req.body.durationSeconds : undefined,
+          maxPlayers: typeof req.body?.maxPlayers === 'number' ? req.body.maxPlayers : undefined,
+          score: typeof req.body?.score === 'number' ? req.body.score : undefined,
+          summaryText: typeof req.body?.summaryText === 'string' ? req.body.summaryText : undefined,
+        });
+
+        if (!result) {
+          res.status(200).json({ available: false });
+          return;
+        }
+
+        res.status(200).json({
+          available: true,
+          preparedMessageId: result.preparedMessageId,
+          deepLink: result.deepLink,
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Failed to prepare share message';
         res.status(500).json({ error: 'Internal server error', message });
       }
     },

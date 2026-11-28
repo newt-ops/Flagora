@@ -7,15 +7,12 @@ import type {
   BattleWinner,
   BattleParticipantResult,
   CreateBattleResponse,
+  CreateBattleOptions,
   BattleInfoResponse,
   JoinBattleResponse,
+  Continent,
 } from '@flagora/core';
-import {
-  getEffectiveBattleStatus,
-  getDisplayName,
-  COUNTRIES,
-  DEFAULT_RUN_TIER_MIX,
-} from '@flagora/core';
+import { getEffectiveBattleStatus, getDisplayName } from '@flagora/core';
 import {
   BattleNotFoundError,
   BattleExpiredError,
@@ -25,7 +22,7 @@ import {
   BattleNotInProgressError,
 } from './battleTypes.js';
 import { getRedis } from '../../config/redis.js';
-import { areBothPlayersPresent } from './battlePresence.js';
+import { areBothPlayersPresent, getBattleReadyState } from './battlePresence.js';
 import type {
   TypedSocketServer,
   BattleStartPayload,
@@ -33,7 +30,8 @@ import type {
   AnswerResultPayload,
   OpponentProgressPayload,
 } from '../../realtime/socketTypes.js';
-import { selectRunFlags, generateChoices } from '../game/flagSelection.js';
+import { selectContinentRunFlags, generateChoices } from '../game/flagSelection.js';
+import { getCachedFlags } from '../game/flagCache.js';
 import { createRun, finishRun } from '../game/runService.js';
 import type { RunFlagItem, GameRun } from '../game/runTypes.js';
 import { RunNotFoundError, RunAlreadyFinishedError, TimeExpiredError } from '../game/runTypes.js';
@@ -44,10 +42,25 @@ import { finalizeGroupBattle, getGroupBattleInfo } from './groupBattleService.js
 export async function createBattle(
   challengerUserId: number,
   db: Db,
+  options?: CreateBattleOptions,
 ): Promise<CreateBattleResponse> {
   const battleId = crypto.randomUUID();
   const now = new Date();
   const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+
+  const validContinents: Continent[] = ['world', 'africa', 'asia', 'europe', 'americas', 'oceania'];
+  const validContinent: Continent =
+    options?.continent && validContinents.includes(options.continent) ? options.continent : 'world';
+  const clampedFlags =
+    typeof options?.flagCount === 'number' && options.flagCount >= 5 && options.flagCount <= 50
+      ? Math.floor(options.flagCount)
+      : 10;
+  const clampedDuration =
+    typeof options?.durationSeconds === 'number' &&
+    options.durationSeconds >= 15 &&
+    options.durationSeconds <= 300
+      ? Math.floor(options.durationSeconds)
+      : 60;
 
   const battleDoc: BattleSession = {
     battleId,
@@ -55,6 +68,9 @@ export async function createBattle(
     challengerTelegramUserId: challengerUserId,
     opponentUserId: null,
     opponentTelegramUserId: null,
+    continent: validContinent,
+    flagCount: clampedFlags,
+    durationSeconds: clampedDuration,
     status: 'waiting',
     createdAt: now,
     expiresAt,
@@ -292,6 +308,20 @@ export async function getBattleInfo(
     }
   }
 
+  let redisClient: RedisClient | null = null;
+  try {
+    redisClient = getRedis();
+  } catch {
+    redisClient = null;
+  }
+
+  const readyState = await getBattleReadyState(
+    redisClient,
+    battle.battleId,
+    battle.challengerUserId,
+    battle.opponentUserId,
+  );
+
   return {
     battleId: battle.battleId,
     challengerUserId: battle.challengerUserId,
@@ -314,8 +344,11 @@ export async function getBattleInfo(
     completedAt: battle.completedAt ?? null,
     challengerResult,
     opponentResult,
-    totalFlags: 10,
-    durationSeconds: 60,
+    totalFlags: battle.flagCount ?? 10,
+    durationSeconds: battle.durationSeconds ?? 60,
+    continent: battle.continent ?? 'world',
+    challengerReady: readyState.challengerReady,
+    opponentReady: readyState.opponentReady,
   };
 }
 
@@ -439,10 +472,13 @@ export async function startBattleSession(
     return null;
   }
 
-  const selectedFlags = selectRunFlags(DEFAULT_RUN_TIER_MIX, [], COUNTRIES);
+  const { selectedFlags, flagsPool } = selectContinentRunFlags({
+    continent: battle.continent,
+    flagCount: battle.flagCount ?? 10,
+  });
+  const distractorPool = flagsPool.length >= 4 ? flagsPool : getCachedFlags();
   const flagItems: RunFlagItem[] = selectedFlags.map((flag, index) => {
-    const tierPeers = COUNTRIES.filter((f) => f.tier === flag.tier);
-    const choices = generateChoices(flag, tierPeers);
+    const choices = generateChoices(flag, distractorPool);
     return {
       flagIndex: index,
       isoCode: flag.isoCode,
@@ -454,12 +490,16 @@ export async function startBattleSession(
   });
 
   const serverStartTime = new Date();
+  const durationSeconds = battle.durationSeconds ?? 60;
 
   const challengerRun = await createRun(battle.challengerUserId, db, {
     mode: 'live-battle',
     battleId,
     flags: flagItems,
     startedAt: serverStartTime,
+    continent: battle.continent,
+    flagCount: flagItems.length,
+    durationSeconds,
   });
 
   const opponentRun = await createRun(battle.opponentUserId, db, {
@@ -467,6 +507,9 @@ export async function startBattleSession(
     battleId,
     flags: flagItems,
     startedAt: serverStartTime,
+    continent: battle.continent,
+    flagCount: flagItems.length,
+    durationSeconds,
   });
 
   await db.collection<BattleSession>('battles').updateOne(

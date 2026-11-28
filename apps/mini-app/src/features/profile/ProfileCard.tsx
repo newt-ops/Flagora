@@ -28,6 +28,7 @@ import { getProfileStreakDisplay } from './streakDisplayHelpers.js';
 import { getDailyResultSummary } from '../play/dailyChallengeHelpers.js';
 import { StreakSaveBanner } from './StreakSaveBanner.js';
 import { ProUpgradeModal } from './ProUpgradeModal.js';
+import { shareWithTelegramMarkup, copyMaskedInviteLink } from '../share/telegramShare.js';
 import { VerifiedBadge } from '../../components/ui/VerifiedBadge.js';
 import { triggerHaptic } from '../../telegram/haptics.js';
 import { toast } from '../../store/toastStore.js';
@@ -98,23 +99,16 @@ export function ProfileCard({
   const referralLink = `https://t.me/${cleanBotUsername}?start=ref_${profile.telegramUserId}`;
 
   const handleCopyReferral = async () => {
-    try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(referralLink);
-      } else {
-        const textarea = document.createElement('textarea');
-        textarea.value = referralLink;
-        document.body.appendChild(textarea);
-        textarea.select();
-        document.execCommand('copy');
-        document.body.removeChild(textarea);
-      }
+    const success = await copyMaskedInviteLink(
+      '🎁 Join me on Flagora (+50 Pins)',
+      referralLink,
+      'Play live flag battles with me on Flagora!',
+    );
+    if (success) {
       triggerHaptic('success');
       setReferralCopied(true);
-      toast.success('Referral link copied to clipboard!');
+      toast.success('Referral invite link copied!');
       setTimeout(() => setReferralCopied(false), 2000);
-    } catch {
-      void 0;
     }
   };
 
@@ -122,19 +116,13 @@ export function ProfileCard({
     triggerHaptic('success');
     const text =
       'Join me on Flagora! Test your flag knowledge, battle real players in real-time, and get +50 pins!';
-    const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(referralLink)}&text=${encodeURIComponent(text)}`;
-    if (typeof window !== 'undefined') {
-      const tg = (
-        window as unknown as {
-          Telegram?: { WebApp?: { openTelegramLink?: (url: string) => void } };
-        }
-      ).Telegram?.WebApp;
-      if (tg?.openTelegramLink) {
-        tg.openTelegramLink(shareUrl);
-      } else {
-        window.open(shareUrl, '_blank');
-      }
-    }
+    shareWithTelegramMarkup({
+      sessionToken,
+      kind: 'referral',
+      targetId: String(profile.telegramUserId),
+      fallbackDeepLink: referralLink,
+      fallbackText: text,
+    });
   };
 
   const isVerifiedUser = Boolean(proStatus?.isActive || profile.isVerified);

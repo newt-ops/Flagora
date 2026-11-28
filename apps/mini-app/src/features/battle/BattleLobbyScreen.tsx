@@ -4,7 +4,6 @@ import {
   Share2,
   Copy,
   Check,
-  ArrowLeft,
   Loader2,
   User,
   Zap,
@@ -20,15 +19,17 @@ import { toast } from '../../store/toastStore.js';
 
 interface BattleLobbyScreenProps {
   battleId: string;
+  sessionToken?: string | null;
   battleInfo: BattleInfoResponse | null;
   currentUserId: number;
   bothPlayersPresent: boolean;
   opponentJoinedPayload: OpponentJoinedPayload | null;
   isReady: boolean;
+  challengerReady?: boolean;
   opponentReady?: boolean;
   countdown: number | null;
   onReady: () => void;
-  onBack: () => void;
+  onBack?: () => void;
   isConnecting?: boolean;
   error?: string | null;
   isGroupBattle?: boolean;
@@ -40,15 +41,16 @@ interface BattleLobbyScreenProps {
 
 export function BattleLobbyScreen({
   battleId,
+  sessionToken,
   battleInfo,
   currentUserId,
   bothPlayersPresent,
   opponentJoinedPayload,
   isReady,
+  challengerReady = false,
   opponentReady = false,
   countdown,
   onReady,
-  onBack,
   isConnecting = false,
   error = null,
   isGroupBattle = false,
@@ -61,25 +63,39 @@ export function BattleLobbyScreen({
   const [starting, setStarting] = useState(false);
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
 
+  const isGroup = Boolean(isGroupBattle || battleInfo?.isGroupBattle);
+  const participants =
+    groupParticipants.length > 0 ? groupParticipants : (battleInfo?.participants ?? []);
+  const maxPlayers = battleInfo?.maxPlayers ?? 5;
+  const totalFlags = battleInfo?.totalFlags ?? 10;
+  const durationSeconds = battleInfo?.durationSeconds ?? 60;
+  const continent = battleInfo?.continent ?? 'world';
+  const regionLabel = CONTINENT_LABELS[continent] ?? continent;
+
   const handleShare = () => {
-    shareBattle(battleId);
+    shareBattle(battleId, undefined, {
+      sessionToken,
+      isGroupBattle: isGroup,
+      continent,
+      flagCount: totalFlags,
+      durationSeconds,
+      maxPlayers,
+    });
   };
 
   const handleCopy = async () => {
-    const success = await copyBattleLink(battleId);
+    const label = isGroup ? '🎮 Join Flagora Group Battle' : '⚔️ Accept Live 1v1 Battle in Flagora';
+    const headline = `${regionLabel} • ${totalFlags} Flags • ${durationSeconds}s`;
+    const success = await copyBattleLink(battleId, undefined, label, headline);
     if (success) {
       setCopied(true);
-      toast.success('Battle invite link copied to clipboard!');
+      toast.success('Battle invite link copied!');
       setTimeout(() => {
         setCopied(false);
       }, 2000);
     }
   };
 
-  const isGroup = Boolean(isGroupBattle || battleInfo?.isGroupBattle);
-  const participants =
-    groupParticipants.length > 0 ? groupParticipants : (battleInfo?.participants ?? []);
-  const maxPlayers = battleInfo?.maxPlayers ?? 5;
   const isHost = battleInfo?.hostUserId
     ? battleInfo.hostUserId === currentUserId
     : battleInfo?.challengerUserId === currentUserId;
@@ -100,16 +116,14 @@ export function BattleLobbyScreen({
   const challengerPhoto = battleInfo?.challengerPhotoUrl || null;
   const challengerInitial = getInitials(challengerName);
   const opponentInitial = getInitials(opponentDisplayName);
-  const totalFlags = battleInfo?.totalFlags ?? 10;
-  const durationSeconds = battleInfo?.durationSeconds ?? 60;
 
-  const challengerIsReady = isChallenger
-    ? isReady
-    : Boolean(opponentReady || battleInfo?.challengerReady);
+  const challengerIsReady = Boolean(
+    challengerReady || battleInfo?.challengerReady || (isChallenger && isReady),
+  );
 
-  const opponentIsReady = isChallenger
-    ? Boolean(opponentReady || battleInfo?.opponentReady)
-    : isReady;
+  const opponentIsReady = Boolean(
+    opponentReady || battleInfo?.opponentReady || (!isChallenger && isReady),
+  );
 
   const handleLaunch = async () => {
     if (starting || !onStartGroupBattle) return;
@@ -143,21 +157,7 @@ export function BattleLobbyScreen({
         </div>
       )}
 
-      <div className="flex w-full items-center justify-between">
-        <button
-          type="button"
-          onClick={async () => {
-            if (isGroup && onLeaveGroupLobby && !isHost) {
-              await onLeaveGroupLobby();
-            } else {
-              onBack();
-            }
-          }}
-          className="flex h-9 w-9 items-center justify-center rounded-xl bg-tg-section text-tg-hint transition-colors hover:text-tg-text active:opacity-75"
-          aria-label="Back"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </button>
+      <div className="flex w-full items-center justify-center">
         <div className="flex items-center gap-2">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-tg-button/10 text-tg-button">
             {isGroup ? <Users className="h-4 w-4" /> : <Swords className="h-4 w-4" />}
@@ -166,7 +166,6 @@ export function BattleLobbyScreen({
             {isGroup ? 'Group Battle Lobby' : 'Live Battle Lobby'}
           </span>
         </div>
-        <div className="h-9 w-9" />
       </div>
 
       {error && (
@@ -257,7 +256,7 @@ export function BattleLobbyScreen({
             {Array.from({ length: Math.max(0, maxPlayers - participants.length) }).map((_, i) => (
               <div
                 key={`empty-${i}`}
-                className="flex flex-col items-center justify-center rounded-xl border border-dashed border-tg-separator p-4 text-center animate-live-breath"
+                className="flex flex-col items-center justify-center rounded-xl bg-tg-secondary-bg/70 p-4 text-center animate-live-breath"
               >
                 <div className="flex h-11 w-11 items-center justify-center rounded-full bg-tg-secondary-bg text-tg-hint">
                   <User className="h-5 w-5" />
@@ -427,7 +426,7 @@ export function BattleLobbyScreen({
                 </>
               ) : (
                 <div className="flex flex-col items-center justify-center py-2 text-center animate-live-breath">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-full border border-dashed border-tg-separator text-tg-hint">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-tg-section text-tg-hint">
                     <User className="h-6 w-6" />
                   </div>
                   <p className="mt-2 text-xs font-semibold text-tg-hint">Waiting...</p>

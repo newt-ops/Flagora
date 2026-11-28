@@ -107,17 +107,14 @@ export async function areBothPlayersPresent(
   return userSet.has(challengerId) && userSet.has(opponentId);
 }
 
-export async function markPlayerReady(
+export async function getBattleReadyState(
   redis: RedisClient | null | undefined,
   battleId: string,
-  userId: number,
   challengerId: number,
   opponentId: number | null,
 ): Promise<ReadyStateResult> {
   if (redis) {
     const readyKey = `battle:${battleId}:ready`;
-    await redis.sadd(readyKey, String(userId));
-    await redis.expire(readyKey, 3600);
     const members = await redis.smembers(readyKey);
     const readySet = new Set(members.map(Number));
     const challengerReady = readySet.has(challengerId);
@@ -130,12 +127,15 @@ export async function markPlayerReady(
     };
   }
 
-  let readySet = memoryReadyUsers.get(battleId);
+  const readySet = memoryReadyUsers.get(battleId);
   if (!readySet) {
-    readySet = new Set();
-    memoryReadyUsers.set(battleId, readySet);
+    return {
+      readyCount: 0,
+      challengerReady: false,
+      opponentReady: false,
+      bothReady: false,
+    };
   }
-  readySet.add(userId);
   const challengerReady = readySet.has(challengerId);
   const opponentReady = opponentId !== null && readySet.has(opponentId);
   return {
@@ -144,6 +144,29 @@ export async function markPlayerReady(
     opponentReady,
     bothReady: challengerReady && opponentReady,
   };
+}
+
+export async function markPlayerReady(
+  redis: RedisClient | null | undefined,
+  battleId: string,
+  userId: number,
+  challengerId: number,
+  opponentId: number | null,
+): Promise<ReadyStateResult> {
+  if (redis) {
+    const readyKey = `battle:${battleId}:ready`;
+    await redis.sadd(readyKey, String(userId));
+    await redis.expire(readyKey, 3600);
+    return getBattleReadyState(redis, battleId, challengerId, opponentId);
+  }
+
+  let readySet = memoryReadyUsers.get(battleId);
+  if (!readySet) {
+    readySet = new Set();
+    memoryReadyUsers.set(battleId, readySet);
+  }
+  readySet.add(userId);
+  return getBattleReadyState(null, battleId, challengerId, opponentId);
 }
 
 export async function acquireCountdownLock(

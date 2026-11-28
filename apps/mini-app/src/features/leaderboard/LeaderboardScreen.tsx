@@ -31,7 +31,6 @@ export function LeaderboardScreen({
   onPlayDaily,
   isStarting = false,
   dailyAttempted = false,
-  showBackButton = true,
 }: LeaderboardScreenProps) {
   const [mode, setMode] = useState<'global' | 'daily'>(initialMode);
   const { topEntries, myRank, isLoading, error, refetch } = useLeaderboard(sessionToken, mode);
@@ -41,26 +40,11 @@ export function LeaderboardScreen({
 
   return (
     <div className="flex w-full max-w-md mx-auto flex-col gap-4 text-tg-text">
-      <div className="flex items-center justify-between">
-        {showBackButton && onBack ? (
-          <button
-            type="button"
-            onClick={onBack}
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-tg-section text-tg-hint transition-colors hover:text-tg-text active:opacity-75"
-            aria-label="Back"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-        ) : (
-          <div className="h-10 w-10" />
-        )}
-
+      <div className="flex items-center justify-center">
         <div className="flex items-center gap-2">
           <Trophy className="h-5 w-5 text-tg-button" />
           <h1 className="text-lg font-bold text-tg-text">{getLeaderboardTitle(mode)}</h1>
         </div>
-
-        <div className="h-10 w-10" />
       </div>
 
       <div className="flex rounded-xl bg-tg-secondary-bg p-1">
