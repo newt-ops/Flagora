@@ -190,8 +190,6 @@ describe('Phase 11 Prompt 04: Referral Abuse Hardening', () => {
       lastPlayedDate: null,
       referredBy: null,
       referralCount: 0,
-      battleRating: 0,
-      currentSeason: null,
       tier4CorrectCount: 0,
       createdAt: new Date(),
       updatedAt: new Date(),

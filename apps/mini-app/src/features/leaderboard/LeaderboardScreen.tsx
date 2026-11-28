@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Trophy, ArrowLeft, Play, Sparkles, Zap, Loader2 } from '../../components/ui/icons.js';
+import { Trophy, ArrowLeft, Play, Sparkles, Loader2 } from '../../components/ui/icons.js';
 import { useLeaderboard } from '../../hooks/useLeaderboard.js';
 import {
   shouldShowPinnedMyRank,
@@ -13,11 +13,10 @@ import { VerifiedBadge } from '../../components/ui/VerifiedBadge.js';
 interface LeaderboardScreenProps {
   sessionToken: string;
   currentUserId: number;
-  initialMode?: 'global' | 'daily' | 'ranked';
+  initialMode?: 'global' | 'daily';
   onBack?: () => void;
   onPlay?: () => void;
   onPlayDaily?: () => void;
-  onBattleLive?: () => void;
   isStarting?: boolean;
   dailyAttempted?: boolean;
   showBackButton?: boolean;
@@ -30,16 +29,12 @@ export function LeaderboardScreen({
   onBack,
   onPlay,
   onPlayDaily,
-  onBattleLive,
   isStarting = false,
   dailyAttempted = false,
   showBackButton = true,
 }: LeaderboardScreenProps) {
-  const [mode, setMode] = useState<'global' | 'daily' | 'ranked'>(initialMode);
-  const { topEntries, myRank, season, isLoading, error, refetch } = useLeaderboard(
-    sessionToken,
-    mode,
-  );
+  const [mode, setMode] = useState<'global' | 'daily'>(initialMode);
+  const { topEntries, myRank, isLoading, error, refetch } = useLeaderboard(sessionToken, mode);
 
   const showPinnedRow = shouldShowPinnedMyRank(myRank, topEntries, currentUserId);
   const isUnranked = isUnrankedPlayer(myRank);
@@ -91,20 +86,9 @@ export function LeaderboardScreen({
         >
           Daily
         </button>
-        <button
-          type="button"
-          onClick={() => setMode('ranked')}
-          className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all ${
-            mode === 'ranked'
-              ? 'bg-tg-section text-tg-text shadow-sm'
-              : 'text-tg-hint hover:text-tg-text'
-          }`}
-        >
-          Ranked
-        </button>
       </div>
 
-      <p className="text-center text-xs text-tg-hint">{getLeaderboardSubtitle(mode, season)}</p>
+      <p className="text-center text-xs text-tg-hint">{getLeaderboardSubtitle(mode)}</p>
 
       {isLoading && (
         <div className="tg-section flex flex-col p-1.5 shadow-sm animate-pulse">
@@ -147,9 +131,7 @@ export function LeaderboardScreen({
                 <p className="text-xs text-tg-hint">
                   {mode === 'daily'
                     ? 'Be the first player to complete today’s challenge!'
-                    : mode === 'ranked'
-                      ? 'Be the first player to rank on this season’s ladder!'
-                      : 'Be the first player to rank on Flagora!'}
+                    : 'Be the first player to rank on Flagora!'}
                 </p>
               </div>
             ) : (
@@ -208,9 +190,7 @@ export function LeaderboardScreen({
                       <span className="text-sm font-extrabold text-tg-text">
                         {entry.bestScore.toLocaleString()}
                       </span>
-                      <span className="ml-1 text-xs text-tg-hint">
-                        {mode === 'ranked' ? 'RR' : 'pts'}
-                      </span>
+                      <span className="ml-1 text-xs text-tg-hint">pts</span>
                     </div>
                   </div>
                 );
@@ -239,9 +219,7 @@ export function LeaderboardScreen({
                 <span className="text-sm font-extrabold text-tg-text">
                   {myRank.bestScore.toLocaleString()}
                 </span>
-                <span className="ml-1 text-xs text-tg-hint">
-                  {mode === 'ranked' ? 'RR' : 'pts'}
-                </span>
+                <span className="ml-1 text-xs text-tg-hint">pts</span>
               </div>
             </div>
           )}
@@ -250,22 +228,14 @@ export function LeaderboardScreen({
             <div className="flex flex-col items-center gap-2 rounded-2xl bg-tg-section p-4 text-center shadow-sm">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-tg-button">
                 <Sparkles className="h-4 w-4 text-tg-button" />
-                <span>
-                  {mode === 'daily'
-                    ? 'Not Ranked Today'
-                    : mode === 'ranked'
-                      ? 'Not Ranked This Season'
-                      : 'Not Ranked Yet'}
-                </span>
+                <span>{mode === 'daily' ? 'Not Ranked Today' : 'Not Ranked Yet'}</span>
               </div>
               <p className="text-xs text-tg-hint">
                 {mode === 'daily'
                   ? dailyAttempted
                     ? 'You have already completed today’s challenge.'
                     : 'Complete today’s daily challenge to record your score on the daily leaderboard!'
-                  : mode === 'ranked'
-                    ? 'Play live 1v1 battles to earn rating points and climb the seasonal ladder!'
-                    : 'Play a run to record your score and claim your position on the leaderboard!'}
+                  : 'Play a run to record your score and claim your position on the leaderboard!'}
               </p>
               {mode === 'daily' && !dailyAttempted && onPlayDaily && (
                 <button
@@ -295,24 +265,6 @@ export function LeaderboardScreen({
                     <Play className="h-4 w-4 fill-current shrink-0" />
                   )}
                   <span>{isStarting ? 'Starting Run...' : 'Play to Rank'}</span>
-                </button>
-              )}
-              {mode === 'ranked' && (onBattleLive || onPlay) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (onBattleLive) onBattleLive();
-                    else if (onPlay) onPlay();
-                  }}
-                  disabled={isStarting}
-                  className="mt-1 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-tg-button font-bold text-tg-button-text shadow-sm transition-opacity hover:opacity-90 active:opacity-75 disabled:pointer-events-none disabled:opacity-50"
-                >
-                  {isStarting ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-tg-button-text shrink-0" />
-                  ) : (
-                    <Zap className="h-4 w-4 shrink-0" />
-                  )}
-                  <span>{isStarting ? 'Entering Arena...' : 'Battle to Rank'}</span>
                 </button>
               )}
             </div>

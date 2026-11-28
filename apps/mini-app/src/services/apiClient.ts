@@ -19,8 +19,6 @@ import type {
   StreakStatusResponse,
   StreakSaveSuccessResponse,
   StreakClaimResponse,
-  RankStatusResponse,
-  RankedLeaderboardResponse,
   ProStatusResponse,
   CreateInvoiceLinkResponse,
   Continent,
@@ -743,58 +741,6 @@ export async function claimDailyStreak(
 
   if (!response.ok) {
     let message = `Failed to claim daily streak: status ${response.status}`;
-    try {
-      const data = await response.json();
-      if (data?.message) {
-        message = data.message;
-      }
-    } catch {
-      void 0;
-    }
-    throw new Error(message);
-  }
-
-  return response.json();
-}
-
-export async function fetchRankStatus(sessionToken: string): Promise<RankStatusResponse> {
-  const response = await fetch(`${API_URL}/api/rank/status`, {
-    headers: {
-      Authorization: `Bearer ${sessionToken}`,
-    },
-  });
-
-  if (!response.ok) {
-    let message = `Failed to fetch rank status: status ${response.status}`;
-    try {
-      const data = await response.json();
-      if (data?.message) {
-        message = data.message;
-      }
-    } catch {
-      void 0;
-    }
-    throw new Error(message);
-  }
-
-  return response.json();
-}
-
-export async function fetchRankedLeaderboard(
-  sessionToken: string,
-  limit?: number,
-): Promise<RankedLeaderboardResponse> {
-  const url = limit
-    ? `${API_URL}/api/rank/leaderboard?limit=${limit}`
-    : `${API_URL}/api/rank/leaderboard`;
-  const response = await fetch(url, {
-    headers: {
-      Authorization: `Bearer ${sessionToken}`,
-    },
-  });
-
-  if (!response.ok) {
-    let message = `Failed to fetch ranked leaderboard: status ${response.status}`;
     try {
       const data = await response.json();
       if (data?.message) {

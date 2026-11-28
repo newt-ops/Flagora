@@ -18,8 +18,6 @@ export const playerProfileSchema = z.object({
   weeklyStreakDays: z.array(z.string()).optional().default([]),
   referredBy: z.number().nullable().optional(),
   referralCount: z.number().int().default(0),
-  battleRating: z.number().int().min(0).default(0),
-  currentSeason: z.string().nullable().optional().default(null),
   tier4CorrectCount: z.number().int().min(0).default(0),
   pinnedIsoCodes: z.array(z.string()).default([]),
   isVerified: z.boolean().optional().default(false),

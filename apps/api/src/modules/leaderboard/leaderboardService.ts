@@ -27,14 +27,14 @@ async function getVerifiedUserSet(userIds: number[], db: Db): Promise<Set<number
   if (userIds.length === 0) return new Set();
   try {
     const subs = await db
-      .collection('subscriptions')
+      .collection<{ telegramUserId: number }>('subscriptions')
       .find({
         telegramUserId: { $in: userIds },
         status: 'active',
         currentPeriodEnd: { $gt: new Date() },
       })
       .toArray();
-    return new Set(subs.map((s: any) => s.telegramUserId));
+    return new Set(subs.map((s) => s.telegramUserId));
   } catch {
     return new Set();
   }
@@ -140,28 +140,6 @@ export async function getTopLeaderboard(
         });
       }
       return [];
-    }
-
-    if (key.startsWith('leaderboard:ranked:')) {
-      const season = key.replace('leaderboard:ranked:', '');
-      const profiles = await db
-        .collection<PlayerProfile>('profiles')
-        .find({ currentSeason: season, battleRating: { $gt: 0 } })
-        .sort({ battleRating: -1 })
-        .limit(clampedLimit)
-        .toArray();
-
-      const userIds = profiles.map((p) => p.telegramUserId);
-      const verifiedSet = await getVerifiedUserSet(userIds, db);
-
-      return profiles.map((profile, index) => ({
-        rank: index + 1,
-        telegramUserId: profile.telegramUserId,
-        displayName: getDisplayName(profile),
-        photoUrl: profile.photoUrl ?? null,
-        bestScore: profile.battleRating ?? 0,
-        isVerified: verifiedSet.has(profile.telegramUserId) || Boolean(profile.isVerified),
-      }));
     }
   }
 
@@ -280,26 +258,6 @@ export async function getPlayerLeaderboardRank(
         ranked: true,
         rank: higherCount + 1,
         bestScore: userScore,
-      };
-    }
-  }
-
-  if (db && redisFailed && key.startsWith('leaderboard:ranked:')) {
-    const season = key.replace('leaderboard:ranked:', '');
-    const profile = await db
-      .collection<PlayerProfile>('profiles')
-      .findOne({ telegramUserId, currentSeason: season });
-
-    if (profile && (profile.battleRating ?? 0) > 0) {
-      const higherCount = await db.collection<PlayerProfile>('profiles').countDocuments({
-        currentSeason: season,
-        battleRating: { $gt: profile.battleRating },
-      });
-
-      return {
-        ranked: true,
-        rank: higherCount + 1,
-        bestScore: profile.battleRating ?? 0,
       };
     }
   }

@@ -1,18 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  getLeaderboardTop,
-  getLeaderboardMe,
-  getDailyLeaderboard,
-  fetchRankedLeaderboard,
-} from '../services/apiClient.js';
+import { getLeaderboardTop, getLeaderboardMe, getDailyLeaderboard } from '../services/apiClient.js';
 
-export function useLeaderboard(
-  sessionToken: string | null,
-  mode: 'global' | 'daily' | 'ranked' = 'global',
-) {
+export function useLeaderboard(sessionToken: string | null, mode: 'global' | 'daily' = 'global') {
   const isGlobal = mode === 'global';
   const isDaily = mode === 'daily';
-  const isRanked = mode === 'ranked';
 
   const topQuery = useQuery({
     queryKey: ['leaderboard', 'top', sessionToken],
@@ -35,13 +26,6 @@ export function useLeaderboard(
     staleTime: 10_000,
   });
 
-  const rankedQuery = useQuery({
-    queryKey: ['leaderboard', 'ranked', sessionToken],
-    queryFn: () => fetchRankedLeaderboard(sessionToken!),
-    enabled: Boolean(sessionToken) && isRanked,
-    staleTime: 10_000,
-  });
-
   if (isGlobal) {
     const isLoading = topQuery.isLoading || meQuery.isLoading;
     const error =
@@ -51,7 +35,6 @@ export function useLeaderboard(
     return {
       topEntries: topQuery.data ?? [],
       myRank: meQuery.data ?? null,
-      season: null,
       isLoading,
       error,
       refetch: () => {
@@ -61,33 +44,16 @@ export function useLeaderboard(
     };
   }
 
-  if (isDaily) {
-    const isLoading = dailyQuery.isLoading;
-    const error = dailyQuery.error instanceof Error ? dailyQuery.error.message : null;
-
-    return {
-      topEntries: dailyQuery.data?.top ?? [],
-      myRank: dailyQuery.data?.me ?? null,
-      season: null,
-      isLoading,
-      error,
-      refetch: () => {
-        void dailyQuery.refetch();
-      },
-    };
-  }
-
-  const isLoading = rankedQuery.isLoading;
-  const error = rankedQuery.error instanceof Error ? rankedQuery.error.message : null;
+  const isLoading = dailyQuery.isLoading;
+  const error = dailyQuery.error instanceof Error ? dailyQuery.error.message : null;
 
   return {
-    topEntries: rankedQuery.data?.top ?? [],
-    myRank: rankedQuery.data?.me ?? null,
-    season: rankedQuery.data?.season ?? null,
+    topEntries: dailyQuery.data?.top ?? [],
+    myRank: dailyQuery.data?.me ?? null,
     isLoading,
     error,
     refetch: () => {
-      void rankedQuery.refetch();
+      void dailyQuery.refetch();
     },
   };
 }

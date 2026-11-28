@@ -101,24 +101,6 @@ describe('ProfileCard UI Rendering (Apple Human Interface)', () => {
     assert.equal(html.includes('Get Verified Badge'), false);
   });
 
-  it('renders battle rating and rank standing correctly', () => {
-    const html = renderToStaticMarkup(
-      React.createElement(ProfileCard, {
-        profile: dummyProfile,
-        rankStatus: {
-          battleRating: 1240,
-          rank: 18,
-          season: '2026-10',
-        },
-      }),
-    );
-
-    assert.ok(html.includes('Battle Rating'));
-    assert.ok(html.includes('#18'));
-    assert.ok(html.includes('1,240 Rating'));
-    assert.ok(html.includes('October 2026'));
-  });
-
   it('renders the 4 metric stats matrix with accurate values and clean labels', () => {
     const html = renderToStaticMarkup(
       React.createElement(ProfileCard, {

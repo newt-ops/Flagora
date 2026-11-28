@@ -23,7 +23,6 @@ import { hasActiveSubscription } from './modules/pro/subscriptionService.js';
 import { seedFlags } from './modules/game/seedFlags.js';
 import { initFlagCache, reloadFlagCache } from './modules/game/flagCache.js';
 
-import { getRankStatus, getRankedLeaderboard } from './modules/rank/rankService.js';
 import {
   getTopLeaderboard,
   getPlayerLeaderboardRank,
@@ -1121,54 +1120,6 @@ async function bootstrap() {
         res.status(200).json({ ok: true, count: result.count });
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Failed to reload flag cache';
-        res.status(500).json({ error: 'Internal server error', message });
-      }
-    },
-  );
-
-  app.get(
-    '/api/rank/status',
-    sessionMiddleware,
-    rateLimit({ endpoint: 'rank_status', limit: 120, windowSeconds: 60 }),
-    async (req: AuthenticatedSessionRequest, res) => {
-      try {
-        const telegramUserId = req.sessionUser?.telegramUserId;
-        if (!telegramUserId) {
-          res.status(401).json({ error: 'Unauthorized', message: 'Missing session user' });
-          return;
-        }
-
-        const status = await getRankStatus(telegramUserId, db, redis);
-        res.status(200).json(status);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : 'Failed to fetch rank status';
-        res.status(500).json({ error: 'Internal server error', message });
-      }
-    },
-  );
-
-  app.get(
-    '/api/rank/leaderboard',
-    sessionMiddleware,
-    rateLimit({ endpoint: 'rank_leaderboard', limit: 60, windowSeconds: 60 }),
-    async (req: AuthenticatedSessionRequest, res) => {
-      try {
-        const telegramUserId = req.sessionUser?.telegramUserId;
-        if (!telegramUserId) {
-          res.status(401).json({ error: 'Unauthorized', message: 'Missing session user' });
-          return;
-        }
-
-        const rawLimit = Number(req.query.limit);
-        const limit = Math.min(
-          Number.isFinite(rawLimit) && rawLimit > 0 ? Math.floor(rawLimit) : 50,
-          100,
-        );
-        const result = await getRankedLeaderboard(telegramUserId, db, redis, limit);
-        res.status(200).json(result);
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : 'Failed to fetch ranked leaderboard';
         res.status(500).json({ error: 'Internal server error', message });
       }
     },

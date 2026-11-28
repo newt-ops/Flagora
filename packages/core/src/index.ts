@@ -16,8 +16,6 @@ export interface PlayerProfile {
   weeklyStreakDays?: string[];
   referredBy?: number | null;
   referralCount?: number;
-  battleRating?: number;
-  currentSeason?: string | null;
   tier4CorrectCount?: number;
   pinnedIsoCodes?: string[];
   isVerified?: boolean;
@@ -74,5 +72,4 @@ export * from './contracts/daily.js';
 export * from './contracts/challenge.js';
 export * from './contracts/battle.js';
 export * from './contracts/rewards.js';
-export * from './logic/rank.js';
 export * from './contracts/referral.js';

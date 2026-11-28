@@ -39,7 +39,6 @@ import type { RunFlagItem, GameRun } from '../game/runTypes.js';
 import { RunNotFoundError, RunAlreadyFinishedError, TimeExpiredError } from '../game/runTypes.js';
 import { scoreAnswer } from '../game/runScoringService.js';
 import { notifyBattleCompletion } from '../../bot/telegramService.js';
-import { processBattleRatingUpdate } from '../rank/rankService.js';
 import { finalizeGroupBattle, getGroupBattleInfo } from './groupBattleService.js';
 
 export async function createBattle(
@@ -163,22 +162,6 @@ export async function checkAndFinalizeBattle(
         : 'Player';
       const opponentDisplayName = opponentProfile ? getDisplayName(opponentProfile) : 'Player';
 
-      const challengerOutcome =
-        winner === 'challenger' ? 'win' : winner === 'opponent' ? 'loss' : 'tie';
-      const opponentOutcome =
-        winner === 'opponent' ? 'win' : winner === 'challenger' ? 'loss' : 'tie';
-
-      const [challengerRankUpdate, opponentRankUpdate] = await Promise.all([
-        processBattleRatingUpdate(
-          battle.challengerUserId,
-          challengerOutcome,
-          db,
-          redis,
-          completedAt,
-        ),
-        processBattleRatingUpdate(battle.opponentUserId!, opponentOutcome, db, redis, completedAt),
-      ]);
-
       const challengerResult: BattleParticipantResult = {
         userId: battle.challengerUserId,
         displayName: challengerDisplayName,
@@ -186,8 +169,6 @@ export async function checkAndFinalizeBattle(
         score: challengerScore,
         correctCount: challengerRun.flags.filter((f) => f.correct).length,
         totalFlags: challengerRun.flags.length,
-        ratingDelta: challengerRankUpdate.ratingDelta,
-        newRating: challengerRankUpdate.newRating,
       };
 
       const opponentResult: BattleParticipantResult = {
@@ -197,8 +178,6 @@ export async function checkAndFinalizeBattle(
         score: opponentScore,
         correctCount: opponentRun.flags.filter((f) => f.correct).length,
         totalFlags: opponentRun.flags.length,
-        ratingDelta: opponentRankUpdate.ratingDelta,
-        newRating: opponentRankUpdate.newRating,
       };
 
       if (io) {

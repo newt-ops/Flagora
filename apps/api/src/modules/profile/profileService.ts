@@ -78,8 +78,6 @@ export async function findOrCreatePlayerProfile(
     weeklyStreakDays: [],
     referredBy: null,
     referralCount: 0,
-    battleRating: 0,
-    currentSeason: null,
     tier4CorrectCount: 0,
     pinnedIsoCodes: [],
     isVerified,

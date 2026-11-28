@@ -1,37 +1,20 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { getRatingDeltaDisplay } from '../../src/features/leaderboard/rankHelpers.js';
 import type { BattleParticipantResult } from '@flagora/core';
 
-describe('battleResultScreen ranked logic', () => {
-  it('formats rating delta display for battle results', () => {
-    const winDelta = getRatingDeltaDisplay(20);
-    assert.equal(winDelta.text, '+20');
-    assert.equal(winDelta.isPositive, true);
-
-    const lossDelta = getRatingDeltaDisplay(-15);
-    assert.equal(lossDelta.text, '-15');
-    assert.equal(lossDelta.isNegative, true);
-
-    const tieDelta = getRatingDeltaDisplay(2);
-    assert.equal(tieDelta.text, '+2');
-    assert.equal(tieDelta.isPositive, true);
-  });
-
-  it('preserves BattleParticipantResult structure with rating delta and new rating', () => {
+describe('battleResultScreen logic', () => {
+  it('preserves BattleParticipantResult structure', () => {
     const participant: BattleParticipantResult = {
       userId: 101,
       displayName: 'Player',
       score: 1200,
       correctCount: 9,
       totalFlags: 10,
-      ratingDelta: 20,
-      newRating: 610,
     };
 
     assert.equal(participant.userId, 101);
-    assert.equal(participant.ratingDelta, 20);
-    assert.equal(participant.newRating, 610);
+    assert.equal(participant.score, 1200);
+    assert.equal(participant.correctCount, 9);
   });
 
   describe('Group Battle Podium Logic', () => {

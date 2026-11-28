@@ -1,5 +1,4 @@
 import type { DailyChallengeStatusResponse, FinishRunResponse } from '@flagora/core';
-import { formatSeasonName } from '../leaderboard/rankHelpers.js';
 
 export function isDailyAttempted(status: DailyChallengeStatusResponse | null): boolean {
   return Boolean(status && status.attempted);
@@ -31,26 +30,16 @@ export function getDailyResultSummary(result: FinishRunResponse | null): {
   };
 }
 
-export function getLeaderboardTitle(mode: 'global' | 'daily' | 'ranked'): string {
+export function getLeaderboardTitle(mode: 'global' | 'daily'): string {
   if (mode === 'daily') {
     return 'Daily Leaderboard';
-  }
-  if (mode === 'ranked') {
-    return 'Ranked Ladder';
   }
   return 'Global Leaderboard';
 }
 
-export function getLeaderboardSubtitle(
-  mode: 'global' | 'daily' | 'ranked',
-  season?: string | null,
-): string {
+export function getLeaderboardSubtitle(mode: 'global' | 'daily'): string {
   if (mode === 'daily') {
     return "Ranked by today's challenge score";
-  }
-  if (mode === 'ranked') {
-    const formatted = formatSeasonName(season);
-    return `${formatted} Season • Ranked by Battle Rating`;
   }
   return 'Ranked by all-time best score';
 }

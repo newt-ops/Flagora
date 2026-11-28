@@ -15,7 +15,6 @@ import { useGameRun } from './hooks/useGameRun.js';
 import { useDailyChallenge } from './hooks/useDailyChallenge.js';
 import { useStreakStatus } from './hooks/useStreakStatus.js';
 import { useBattleSocket } from './hooks/useBattleSocket.js';
-import { useRank } from './hooks/useRank.js';
 import { useProStatus } from './hooks/useProStatus.js';
 import {
   createChallenge,
@@ -60,7 +59,6 @@ export function App() {
   const { startRun, isStarting } = useGameRun();
   const { dailyStatus, startDaily, isStartingDaily } = useDailyChallenge(sessionToken);
   const { streakStatus, refetchStreakStatus } = useStreakStatus(sessionToken);
-  const { rankStatus, refetchRank } = useRank(sessionToken);
   const { proStatus, isPro, refetchProStatus } = useProStatus(sessionToken);
 
   const [screen, setScreen] = useState<
@@ -77,7 +75,7 @@ export function App() {
   const [runMode, setRunMode] = useState<'practice' | 'daily' | 'challenge' | 'custom'>('practice');
   const [activeTab, setActiveTab] = useState<NavTab>('play');
   const [activeRole, setActiveRole] = useState<'challenger' | 'opponent' | null>(null);
-  const [leaderboardMode, setLeaderboardMode] = useState<'global' | 'daily' | 'ranked'>('global');
+  const [leaderboardMode, setLeaderboardMode] = useState<'global' | 'daily'>('global');
   const [currentRun, setCurrentRun] = useState<StartRunResponse | null>(null);
   const [lastResult, setLastResult] = useState<FinishRunResponse | null>(null);
   const [activeChallengeId, setActiveChallengeId] = useState<string | null>(null);
@@ -133,15 +131,11 @@ export function App() {
       setActiveBattleFinished(payload);
       setScreen('battle_result');
       void queryClient.invalidateQueries({ queryKey: ['profile'] });
-      void queryClient.invalidateQueries({ queryKey: ['rank', 'status'] });
-      void queryClient.invalidateQueries({ queryKey: ['leaderboard', 'ranked'] });
       void queryClient.invalidateQueries({ queryKey: ['streak-status'] });
     },
     onGroupBattleFinished: () => {
       setScreen('battle_result');
       void queryClient.invalidateQueries({ queryKey: ['profile'] });
-      void queryClient.invalidateQueries({ queryKey: ['rank', 'status'] });
-      void queryClient.invalidateQueries({ queryKey: ['leaderboard', 'ranked'] });
       void queryClient.invalidateQueries({ queryKey: ['streak-status'] });
     },
   });
@@ -165,8 +159,6 @@ export function App() {
         }
         setScreen('battle_result');
         void queryClient.invalidateQueries({ queryKey: ['profile'] });
-        void queryClient.invalidateQueries({ queryKey: ['rank', 'status'] });
-        void queryClient.invalidateQueries({ queryKey: ['leaderboard', 'ranked'] });
         void queryClient.invalidateQueries({ queryKey: ['badges', 'me'] });
         void queryClient.invalidateQueries({ queryKey: ['streak-status'] });
       }
@@ -679,7 +671,6 @@ export function App() {
                 profile={profile}
                 dailyStatus={dailyStatus}
                 streakStatus={streakStatus}
-                rankStatus={rankStatus}
                 sessionToken={sessionToken}
                 onPlayPractice={() => void handleStartPractice()}
                 onStartCustomGame={handleStartPractice}
@@ -690,10 +681,7 @@ export function App() {
                 onViewDailyLeaderboard={handleOpenDailyLeaderboard}
                 onNavigateToProfile={() => setActiveTab('profile')}
                 isPro={isPro}
-                onRefetchProfile={() => {
-                  refetch();
-                  refetchRank();
-                }}
+                onRefetchProfile={refetch}
                 onRefetchStreakStatus={refetchStreakStatus}
                 onOpenStreakModal={() => {
                   setStreakForceReset(false);
@@ -721,7 +709,6 @@ export function App() {
                   showBackButton={false}
                   onPlay={handleStartPractice}
                   onPlayDaily={handleStartDaily}
-                  onBattleLive={handleStartBattle}
                   isStarting={isStarting || isStartingDaily}
                   dailyAttempted={Boolean(dailyStatus?.attempted)}
                 />
@@ -734,13 +721,9 @@ export function App() {
                   profile={profile}
                   dailyStatus={dailyStatus}
                   streakStatus={streakStatus}
-                  rankStatus={rankStatus}
                   proStatus={proStatus}
                   sessionToken={sessionToken}
-                  onRefetchProfile={() => {
-                    refetch();
-                    refetchRank();
-                  }}
+                  onRefetchProfile={refetch}
                   onRefetchStreakStatus={refetchStreakStatus}
                   onRefetchProStatus={refetchProStatus}
                   onOpenStreakModal={() => {
@@ -901,7 +884,6 @@ export function App() {
           onBack={() => setScreen('profile')}
           onPlay={handleStartPractice}
           onPlayDaily={handleStartDaily}
-          onBattleLive={handleStartBattle}
           isStarting={isStarting || isStartingDaily}
           dailyAttempted={Boolean(dailyStatus?.attempted)}
         />

@@ -607,12 +607,6 @@ export function LiveBattleScreen({
         }}
         title="Forfeit Active Battle?"
         description="Leaving early counts as an immediate defeat. Your opponent will be awarded the win."
-        details={
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-tg-hint">Rating Impact</span>
-            <span className="font-bold text-red-500">-15 Battle Rating</span>
-          </div>
-        }
         confirmText="Forfeit Battle"
         cancelText="Keep Playing"
         variant="danger"

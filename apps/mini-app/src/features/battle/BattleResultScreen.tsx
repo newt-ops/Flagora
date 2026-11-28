@@ -19,7 +19,6 @@ import {
   format1v1VictoryShareText,
   getBattleDeepLink,
 } from './battleHelpers.js';
-import { getRatingDeltaDisplay } from '../leaderboard/rankHelpers.js';
 import { ConfettiCanvas } from '../../components/ui/ConfettiCanvas.js';
 import { AnimatedCounter } from '../../components/ui/AnimatedCounter.js';
 
@@ -342,31 +341,6 @@ export function BattleResultScreen({
   const opponentTotal =
     finishedPayload?.opponentResult.totalFlags ?? battleInfo?.opponentResult?.totalFlags ?? 10;
 
-  const challengerResult =
-    finishedPayload?.challengerResult || battleInfo?.challengerResult || null;
-  const opponentResult = finishedPayload?.opponentResult || battleInfo?.opponentResult || null;
-
-  const viewerResult = isChallengerViewer
-    ? challengerResult
-    : isOpponentViewer
-      ? opponentResult
-      : null;
-
-  const viewerDelta =
-    viewerResult?.ratingDelta !== undefined
-      ? getRatingDeltaDisplay(viewerResult.ratingDelta)
-      : null;
-
-  const challengerDelta =
-    challengerResult?.ratingDelta !== undefined
-      ? getRatingDeltaDisplay(challengerResult.ratingDelta)
-      : null;
-
-  const opponentDelta =
-    opponentResult?.ratingDelta !== undefined
-      ? getRatingDeltaDisplay(opponentResult.ratingDelta)
-      : null;
-
   const challengerInitial = getInitials(challengerName);
   const opponentInitial = getInitials(opponentName);
 
@@ -430,19 +404,6 @@ export function BattleResultScreen({
         </h2>
         <p className="mt-1 text-xs text-tg-hint">{heading.subtitle}</p>
 
-        {viewerResult && viewerDelta && (
-          <div
-            data-testid="battle-rating-change"
-            className="mt-3.5 flex items-center justify-center gap-2 rounded-xl bg-tg-secondary-bg px-3.5 py-1.5 text-xs font-semibold animate-scale-pop"
-          >
-            <span className="text-tg-hint">Rating:</span>
-            <span className="font-bold text-tg-text">
-              {viewerResult.newRating !== undefined ? viewerResult.newRating.toLocaleString() : '—'}
-            </span>
-            <span className={`font-bold ${viewerDelta.colorClass}`}>({viewerDelta.text})</span>
-          </div>
-        )}
-
         <div className="mt-6 grid w-full grid-cols-2 gap-3">
           <div
             className={`flex flex-col items-center rounded-xl bg-tg-secondary-bg p-4 transition-all ${
@@ -485,15 +446,6 @@ export function BattleResultScreen({
             <span className="mt-1 text-[11px] text-tg-hint">
               {challengerCorrect}/{challengerTotal} correct
             </span>
-
-            {challengerDelta && (
-              <div className="mt-1.5 flex items-center gap-1 text-xs">
-                <span className={`font-bold ${challengerDelta.colorClass}`}>
-                  {challengerDelta.text}
-                </span>
-                <span className="text-[10px] text-tg-hint">RR</span>
-              </div>
-            )}
 
             {challengerWon && (
               <span className="mt-2 flex items-center gap-1 rounded-full bg-tg-button/15 px-2.5 py-0.5 text-[10px] font-bold text-tg-button">
@@ -544,15 +496,6 @@ export function BattleResultScreen({
             <span className="mt-1 text-[11px] text-tg-hint">
               {opponentCorrect}/{opponentTotal} correct
             </span>
-
-            {opponentDelta && (
-              <div className="mt-1.5 flex items-center gap-1 text-xs">
-                <span className={`font-bold ${opponentDelta.colorClass}`}>
-                  {opponentDelta.text}
-                </span>
-                <span className="text-[10px] text-tg-hint">RR</span>
-              </div>
-            )}
 
             {opponentWon && (
               <span className="mt-2 flex items-center gap-1 rounded-full bg-tg-button/15 px-2.5 py-0.5 text-[10px] font-bold text-tg-button">

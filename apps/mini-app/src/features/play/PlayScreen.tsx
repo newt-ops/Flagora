@@ -17,7 +17,6 @@ import type {
   PlayerProfile,
   DailyChallengeStatusResponse,
   StreakStatusResponse,
-  RankStatusResponse,
 } from '@flagora/core';
 import { getDisplayName } from '@flagora/core';
 import { getDailyResultSummary } from './dailyChallengeHelpers.js';
@@ -27,14 +26,12 @@ import {
   type GroupBattleCustomConfig,
 } from '../battle/GroupBattleCustomModal.js';
 import { StreakSaveBanner } from '../profile/StreakSaveBanner.js';
-import { formatSeasonName } from '../leaderboard/rankHelpers.js';
 import { VerifiedBadge } from '../../components/ui/VerifiedBadge.js';
 
 interface PlayScreenProps {
   profile: PlayerProfile;
   dailyStatus?: DailyChallengeStatusResponse | null;
   streakStatus?: StreakStatusResponse | null;
-  rankStatus?: RankStatusResponse | null;
   sessionToken?: string | null;
   onPlayPractice: () => void;
   onStartDaily: () => void;
@@ -60,7 +57,6 @@ export function PlayScreen({
   profile,
   dailyStatus,
   streakStatus,
-  rankStatus,
   sessionToken,
   onPlayPractice,
   onStartDaily,
@@ -87,9 +83,6 @@ export function PlayScreen({
   const firstName = profile.firstName || displayName;
   const initial = profile.firstName ? profile.firstName.charAt(0).toUpperCase() : 'P';
   const dailySummary = getDailyResultSummary(dailyStatus?.result ?? null);
-
-  const currentRating = rankStatus?.battleRating ?? 0;
-  const seasonName = formatSeasonName(rankStatus?.season);
 
   return (
     <div className="flex w-full max-w-md mx-auto flex-col gap-4 text-tg-text pb-28">
@@ -127,10 +120,6 @@ export function PlayScreen({
             </div>
             <div className="flex items-center gap-2 text-xs text-tg-hint flex-wrap">
               <span>Level {profile.level}</span>
-              <span>•</span>
-              <span className="font-semibold text-tg-button">
-                {currentRating.toLocaleString()} Rating
-              </span>
               {profile.username && (
                 <span className="truncate">• @{profile.username.replace(/^@/, '')}</span>
               )}
@@ -156,41 +145,6 @@ export function PlayScreen({
             <Flame className="h-3.5 w-3.5 fill-current text-tg-button animate-float" />
             <span>{streakStatus?.currentStreak ?? profile.currentStreak}</span>
           </button>
-        </div>
-      </div>
-
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={onNavigateToProfile}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            onNavigateToProfile();
-          }
-        }}
-        data-testid="play-rank-tier-banner"
-        className="flex cursor-pointer items-center justify-between flex-wrap gap-2 rounded-2xl bg-tg-section px-4 py-2.5 shadow-none transition-all hover:opacity-95 active:scale-[0.99]"
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-tg-button/10 text-tg-button">
-            <Trophy className="h-4 w-4" />
-          </div>
-          <div className="flex items-center gap-2 text-left min-w-0 flex-wrap">
-            <span className="text-xs font-extrabold text-tg-text">
-              {currentRating.toLocaleString()}{' '}
-              <span className="font-medium text-tg-hint">Battle Rating</span>
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          <span
-            data-testid="play-season-identifier"
-            className="text-[11px] font-semibold text-tg-hint"
-          >
-            {seasonName}
-          </span>
-          <span className="text-[10px] text-tg-hint">›</span>
         </div>
       </div>
 

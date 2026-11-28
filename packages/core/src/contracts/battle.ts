@@ -71,8 +71,6 @@ export interface BattleParticipantResult {
   score: number;
   correctCount: number;
   totalFlags: number;
-  ratingDelta?: number;
-  newRating?: number;
 }
 
 export interface BattleInfoResponse {

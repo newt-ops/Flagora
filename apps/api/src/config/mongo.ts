@@ -79,7 +79,6 @@ async function createOptionalIndex(
 export async function ensureIndexes(db: Db): Promise<void> {
   await createCriticalIndex(db, 'profiles', { telegramUserId: 1 }, { unique: true });
   await createOptionalIndex(db, 'profiles', { bestScore: -1 });
-  await createOptionalIndex(db, 'profiles', { currentSeason: 1, battleRating: -1 });
 
   await createCriticalIndex(db, 'runs', { runId: 1 }, { unique: true });
   await createOptionalIndex(db, 'runs', { telegramUserId: 1, createdAt: -1 });
@@ -160,12 +159,6 @@ export async function ensureIndexes(db: Db): Promise<void> {
   await createOptionalIndex(db, 'cosmetics', { category: 1 });
 
   await createCriticalIndex(db, 'subscriptions', { telegramUserId: 1 }, { unique: true });
-  await createCriticalIndex(
-    db,
-    'season_results',
-    { telegramUserId: 1, season: 1 },
-    { unique: true },
-  );
   await createCriticalIndex(db, 'processed_payments', { chargeId: 1 }, { unique: true });
   await createCriticalIndex(db, 'referrals', { newPlayerTelegramUserId: 1 }, { unique: true });
   await createOptionalIndex(db, 'referrals', { inviterTelegramUserId: 1, status: 1 });

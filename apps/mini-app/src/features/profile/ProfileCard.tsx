@@ -21,14 +21,12 @@ import {
   type PlayerProfile,
   type DailyChallengeStatusResponse,
   type StreakStatusResponse,
-  type RankStatusResponse,
   type ProStatusResponse,
   getDisplayName,
 } from '@flagora/core';
 import { getProfileStreakDisplay } from './streakDisplayHelpers.js';
 import { getDailyResultSummary } from '../play/dailyChallengeHelpers.js';
 import { StreakSaveBanner } from './StreakSaveBanner.js';
-import { formatSeasonName } from '../leaderboard/rankHelpers.js';
 import { ProUpgradeModal } from './ProUpgradeModal.js';
 import { VerifiedBadge } from '../../components/ui/VerifiedBadge.js';
 import { triggerHaptic } from '../../telegram/haptics.js';
@@ -40,7 +38,6 @@ interface ProfileCardProps {
   profile: PlayerProfile;
   dailyStatus?: DailyChallengeStatusResponse | null;
   streakStatus?: StreakStatusResponse | null;
-  rankStatus?: RankStatusResponse | null;
   proStatus?: ProStatusResponse | null;
   sessionToken?: string | null;
   onPlay?: () => void;
@@ -65,7 +62,6 @@ export function ProfileCard({
   profile,
   dailyStatus,
   streakStatus,
-  rankStatus,
   proStatus = null,
   sessionToken,
   onPlay,
@@ -91,9 +87,6 @@ export function ProfileCard({
   const initial = profile.firstName ? profile.firstName.charAt(0).toUpperCase() : 'P';
   const streakInfo = getProfileStreakDisplay(profile.currentStreak, profile.longestStreak);
   const dailySummary = getDailyResultSummary(dailyStatus?.result ?? null);
-  const currentRating = rankStatus?.battleRating ?? 0;
-  const currentRank = rankStatus?.rank ?? null;
-  const seasonName = formatSeasonName(rankStatus?.season);
 
   const currentLevel = profile.level;
   const xpInCurrentLevel = profile.xp % 500;
@@ -227,32 +220,6 @@ export function ProfileCard({
             </div>
           </button>
         )}
-      </div>
-
-      <div
-        data-testid="profile-rank-card"
-        className="flex w-full items-center justify-between rounded-2xl bg-tg-section border border-tg-separator p-4 shadow-none"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-tg-secondary-bg text-tg-button">
-            <Trophy className="h-5 w-5" />
-          </div>
-          <div className="text-left min-w-0">
-            <p className="text-sm font-semibold text-tg-text truncate">Battle Rating</p>
-            <p data-testid="profile-season-identifier" className="text-xs text-tg-hint truncate">
-              Season: {seasonName}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-col items-end text-right shrink-0">
-          <span className="text-xs font-bold text-tg-text">
-            {currentRating.toLocaleString()} Rating
-          </span>
-          <span className="mt-0.5 rounded-full bg-tg-secondary-bg px-2 py-0.5 text-[11px] font-semibold text-tg-hint">
-            {currentRank ? `#${currentRank}` : 'Unranked'}
-          </span>
-        </div>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
