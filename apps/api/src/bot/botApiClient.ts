@@ -56,11 +56,6 @@ export interface TelegramBotUser {
   supports_inline_queries?: boolean;
 }
 
-export interface TelegramRawUpdate {
-  update_id?: number;
-  [key: string]: unknown;
-}
-
 function resolveTelegramConfig(botToken?: string, apiBaseUrl?: string) {
   const token = botToken ?? process.env.TELEGRAM_BOT_TOKEN;
   const base = apiBaseUrl ?? process.env.TELEGRAM_API_BASE_URL ?? 'https://api.telegram.org';
@@ -372,32 +367,6 @@ export async function deleteTelegramWebhook(options?: {
     apiBaseUrl: options?.apiBaseUrl,
   });
   return { ok: res.ok, description: res.description };
-}
-
-export async function getTelegramUpdates(options?: {
-  offset?: number;
-  limit?: number;
-  timeout?: number;
-  allowedUpdates?: string[];
-  botToken?: string;
-  apiBaseUrl?: string;
-  signal?: AbortSignal;
-}): Promise<TelegramRawUpdate[]> {
-  const payload: Record<string, unknown> = {};
-  if (options?.offset !== undefined) payload.offset = options.offset;
-  if (options?.limit !== undefined) payload.limit = options.limit;
-  if (options?.timeout !== undefined) payload.timeout = options.timeout;
-  if (options?.allowedUpdates) payload.allowed_updates = options.allowedUpdates;
-
-  const res = await callTelegramApi<TelegramRawUpdate[]>('getUpdates', {
-    payload,
-    botToken: options?.botToken,
-    apiBaseUrl: options?.apiBaseUrl,
-    signal: options?.signal,
-    logPrefix: '[Telegram Bot] getUpdates failed',
-  });
-
-  return res.ok && Array.isArray(res.result) ? res.result : [];
 }
 
 export interface TelegramBotCommand {

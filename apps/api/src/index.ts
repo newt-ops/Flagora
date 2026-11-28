@@ -13,7 +13,6 @@ import { initFlagCache } from './modules/game/flagCache.js';
 import { reconcileLeaderboard } from './modules/leaderboard/leaderboardService.js';
 import { initReferralCollection } from './modules/referral/referralService.js';
 import { setTelegramWebhook, setTelegramBotCommands } from './bot/telegramService.js';
-import { startTelegramPolling, type TelegramPollingController } from './bot/pollingService.js';
 import { proRouter } from './modules/pro/proRoutes.js';
 import { createSystemRouter, notFoundHandler } from './routes/systemRoutes.js';
 import { createAuthProfileRouter } from './routes/authProfileRoutes.js';
@@ -181,8 +180,6 @@ async function bootstrap() {
     },
   );
 
-  let pollingController: TelegramPollingController | null = null;
-
   httpServer.listen(port, () => {
     process.stdout.write(`Server listening on port ${port}\n`);
 
@@ -192,21 +189,13 @@ async function bootstrap() {
       }
     });
 
-    const usePolling = process.env.TELEGRAM_USE_POLLING === 'true';
     const configuredWebhookUrl =
       process.env.TELEGRAM_WEBHOOK_URL ||
       (process.env.SERVER_URL
         ? `${process.env.SERVER_URL.replace(/\/+$/, '')}/api/telegram/webhook`
         : undefined);
 
-    if (usePolling) {
-      pollingController = startTelegramPolling(db, {
-        rawUsername: process.env.TELEGRAM_BOT_USERNAME,
-        frontendUrl: process.env.CLIENT_URL || process.env.FRONTEND_URL,
-        io,
-        redis,
-      });
-    } else if (configuredWebhookUrl) {
+    if (configuredWebhookUrl) {
       void (async () => {
         try {
           const secretToken = process.env.TELEGRAM_WEBHOOK_SECRET;
@@ -230,19 +219,16 @@ async function bootstrap() {
       })();
     } else {
       process.stdout.write(
-        '[Telegram Bot] Notice: Neither TELEGRAM_WEBHOOK_URL nor TELEGRAM_USE_POLLING is configured.\n' +
-          '  • If running locally: Add TELEGRAM_USE_POLLING=true to apps/api/.env to receive /start\n' +
-          '  • If deploying publicly: Set TELEGRAM_WEBHOOK_URL=https://your-domain.com/api/telegram/webhook\n' +
-          '  • Run "pnpm --filter @flagora/api run bot:status" to check your bot\'s connection status.\n',
+        '[Telegram Bot] Notice: TELEGRAM_WEBHOOK_URL is not configured.\n' +
+          '  • Set TELEGRAM_WEBHOOK_URL=https://your-domain.com/api/telegram/webhook (or SERVER_URL)\n' +
+          '  • Or run "pnpm --filter @flagora/api run bot:set-webhook <URL>"\n' +
+          '  • Run "pnpm --filter @flagora/api run bot:status" to check your bot\'s webhook status.\n',
       );
     }
   });
 
   const shutdown = async () => {
     try {
-      if (pollingController) {
-        await pollingController.stop();
-      }
       if (typeof httpServer.closeIdleConnections === 'function') {
         httpServer.closeIdleConnections();
       }

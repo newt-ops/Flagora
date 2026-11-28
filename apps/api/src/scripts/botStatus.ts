@@ -33,13 +33,10 @@ async function main() {
 
   process.stdout.write(`📡 Webhook Status:\n`);
   if (!info.url) {
-    process.stdout.write(`   • Mode: Long-Polling (No Webhook registered)\n`);
+    process.stdout.write(`   • Mode: Inactive (No Webhook registered)\n`);
     process.stdout.write(`   • Pending Updates in Queue: ${info.pending_update_count}\n`);
     process.stdout.write(
-      `\n💡 To receive /start via webhook in production, run:\n   pnpm --filter @flagora/server run bot:set-webhook <YOUR_PUBLIC_URL>/api/telegram/webhook\n`,
-    );
-    process.stdout.write(
-      `   Or enable polling locally by adding to .env:\n   TELEGRAM_USE_POLLING=true\n`,
+      `\n💡 Register your webhook URL via:\n   pnpm --filter @flagora/api run bot:set-webhook <YOUR_PUBLIC_URL>/api/telegram/webhook\n`,
     );
   } else {
     process.stdout.write(`   • Mode: Webhook\n`);
