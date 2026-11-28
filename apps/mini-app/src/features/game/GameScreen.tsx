@@ -2,16 +2,18 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Zap, Award, AlertCircle } from '../../components/ui/icons.js';
 import {
   calculateComboMultiplier,
-  calculateFlagPoints,
-  isTier4Flag,
-  getCountryByIsoCode,
   type StartRunResponse,
   type FinishRunResponse,
 } from '@flagora/core';
 import { useGameRun } from '../../hooks/useGameRun.js';
 import { triggerHaptic } from '../../telegram/haptics.js';
 import { TimeExpiredApiError } from '../../services/apiClient.js';
-import { PlayTimerBar, PlayFlagStage, type PlayFeedbackState } from './SharedPlayArena.js';
+import {
+  PlayTimerBar,
+  PlayFlagStage,
+  evaluateOptimisticAnswer,
+  type PlayFeedbackState,
+} from './SharedPlayArena.js';
 
 interface GameScreenProps {
   run: StartRunResponse;
@@ -120,30 +122,20 @@ export function GameScreen({ run, sessionToken, onFinish }: GameScreenProps) {
     const flagAtSubmit = currentFlag;
     const submittedFlagIndex = currentFlagIndex;
     const isLastFlag = submittedFlagIndex >= run.flags.length - 1;
-    const correctCountry = flagAtSubmit ? getCountryByIsoCode(flagAtSubmit.isoCode) : undefined;
-    const correctCountryName = correctCountry?.name;
-    const isOptimisticCorrect = Boolean(
-      correctCountryName && choiceText.trim().toLowerCase() === correctCountryName.toLowerCase(),
-    );
-    const nextCombo = isOptimisticCorrect ? comboCount + 1 : 0;
-    const pointsThisFlag = isOptimisticCorrect
-      ? calculateFlagPoints(correctCountry?.tier ?? 1, nextCombo)
-      : 0;
-    const nextRunningTotal = runningScore + pointsThisFlag;
-    const optimisticTier4 = flagAtSubmit ? isTier4Flag(flagAtSubmit.isoCode) : false;
+    const optimistic = evaluateOptimisticAnswer({
+      isoCode: flagAtSubmit?.isoCode,
+      choiceText,
+      currentCombo: comboCount,
+      runningScore,
+    });
 
     setIsSubmitting(true);
     setSelectedChoice(choiceText);
     setSubmitError(null);
-    triggerHaptic(isOptimisticCorrect ? 'success' : 'error');
-    setRunningScore(nextRunningTotal);
-    setComboCount(nextCombo);
-    setFeedback({
-      correct: isOptimisticCorrect,
-      pointsThisFlag,
-      isTier4: optimisticTier4,
-      correctCountryName,
-    });
+    triggerHaptic(optimistic.isCorrect ? 'success' : 'error');
+    setRunningScore(optimistic.nextRunningTotal);
+    setComboCount(optimistic.nextCombo);
+    setFeedback(optimistic.feedback);
 
     pendingCountRef.current += 1;
     answerQueueRef.current = answerQueueRef.current.then(async () => {

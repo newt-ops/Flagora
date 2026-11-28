@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import {
   Swords,
-  Share2,
-  Copy,
   Check,
   Loader2,
   User,
@@ -13,7 +11,8 @@ import {
 } from '../../components/ui/icons.js';
 import type { BattleInfoResponse, OpponentJoinedPayload, BattleParticipant } from '@flagora/core';
 import { CONTINENT_LABELS } from '@flagora/core';
-import { shareBattle, copyBattleLink, getInitials } from './battleHelpers.js';
+import { shareBattle, copyBattleLink } from './battleHelpers.js';
+import { LobbyShareButtons, PlayerAvatar } from './BattleLobbyParts.js';
 import { ConfirmationModal } from '../../components/ui/ConfirmationModal.js';
 import { toast } from '../../store/toastStore.js';
 
@@ -114,8 +113,6 @@ export function BattleLobbyScreen({
 
   const challengerName = battleInfo?.challengerDisplayName || 'Challenger';
   const challengerPhoto = battleInfo?.challengerPhotoUrl || null;
-  const challengerInitial = getInitials(challengerName);
-  const opponentInitial = getInitials(opponentDisplayName);
 
   const challengerIsReady = Boolean(
     challengerReady || battleInfo?.challengerReady || (isChallenger && isReady),
@@ -216,17 +213,12 @@ export function BattleLobbyScreen({
                   className="flex flex-col items-center rounded-xl bg-tg-secondary-bg p-3 relative animate-scale-pop"
                 >
                   <div className="relative flex h-12 w-12 items-center justify-center">
-                    {p.photoUrl ? (
-                      <img
-                        src={p.photoUrl}
-                        alt={p.displayName}
-                        className="h-11 w-11 rounded-full object-cover bg-tg-section"
-                      />
-                    ) : (
-                      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-tg-button text-lg font-bold text-tg-button-text">
-                        {getInitials(p.displayName)}
-                      </div>
-                    )}
+                    <PlayerAvatar
+                      photoUrl={p.photoUrl}
+                      displayName={p.displayName}
+                      sizeClass="h-11 w-11"
+                      textSizeClass="text-lg"
+                    />
                     {isPlayerHost && (
                       <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-tg-button text-tg-button-text ring-2 ring-tg-section animate-float">
                         <Crown className="h-3 w-3" />
@@ -319,32 +311,13 @@ export function BattleLobbyScreen({
               </div>
             )}
 
-            <div className="mt-1 grid w-full grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={handleShare}
-                className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-tg-secondary-bg px-3 text-xs font-bold text-tg-text transition-opacity hover:opacity-90 active:opacity-75"
-              >
-                <Share2 className="h-3.5 w-3.5" />
-                <span>Share Invite</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-tg-secondary-bg px-3 text-xs font-bold text-tg-text transition-opacity hover:opacity-90 active:opacity-75"
-              >
-                {copied ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-tg-button" />
-                    <span className="text-tg-button">Copied!</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5 text-tg-hint" />
-                    <span>Copy Link</span>
-                  </>
-                )}
-              </button>
+            <div className="mt-1 w-full">
+              <LobbyShareButtons
+                copied={copied}
+                onShare={handleShare}
+                onCopy={handleCopy}
+                buttonHeightClass="h-10"
+              />
             </div>
           </div>
         </div>
@@ -359,17 +332,12 @@ export function BattleLobbyScreen({
               }`}
             >
               <div className="relative flex h-14 w-14 items-center justify-center">
-                {challengerPhoto ? (
-                  <img
-                    src={challengerPhoto}
-                    alt={challengerName}
-                    className="h-12 w-12 rounded-full object-cover bg-tg-section"
-                  />
-                ) : (
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-tg-button text-xl font-bold text-tg-button-text">
-                    {challengerInitial}
-                  </div>
-                )}
+                <PlayerAvatar
+                  photoUrl={challengerPhoto}
+                  displayName={challengerName}
+                  sizeClass="h-12 w-12"
+                  textSizeClass="text-xl"
+                />
               </div>
               <p className="mt-2 max-w-[120px] truncate text-xs font-bold text-tg-text">
                 {challengerName}
@@ -396,17 +364,12 @@ export function BattleLobbyScreen({
               {hasOpponent ? (
                 <>
                   <div className="relative flex h-14 w-14 items-center justify-center">
-                    {opponentPhotoUrl ? (
-                      <img
-                        src={opponentPhotoUrl}
-                        alt={opponentDisplayName || 'Opponent'}
-                        className="h-12 w-12 rounded-full object-cover bg-tg-section"
-                      />
-                    ) : (
-                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-tg-button text-xl font-bold text-tg-button-text">
-                        {opponentInitial}
-                      </div>
-                    )}
+                    <PlayerAvatar
+                      photoUrl={opponentPhotoUrl}
+                      displayName={opponentDisplayName}
+                      sizeClass="h-12 w-12"
+                      textSizeClass="text-xl"
+                    />
                   </div>
                   <p className="mt-2 max-w-[120px] truncate text-xs font-bold text-tg-text">
                     {opponentDisplayName}
@@ -449,33 +412,13 @@ export function BattleLobbyScreen({
                 <p className="text-xs text-tg-hint">
                   Invite a friend to join this real-time match!
                 </p>
-                <div className="grid w-full grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={handleShare}
-                    className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-tg-button px-3 text-xs font-bold text-tg-button-text shadow-sm transition-opacity hover:opacity-90 active:opacity-75"
-                  >
-                    <Share2 className="h-3.5 w-3.5" />
-                    <span>Share Invite</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleCopy}
-                    className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-tg-secondary-bg px-3 text-xs font-bold text-tg-text transition-opacity hover:opacity-90 active:opacity-75"
-                  >
-                    {copied ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-tg-button" />
-                        <span className="text-tg-button">Copied!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5 text-tg-hint" />
-                        <span>Copy Link</span>
-                      </>
-                    )}
-                  </button>
-                </div>
+                <LobbyShareButtons
+                  copied={copied}
+                  onShare={handleShare}
+                  onCopy={handleCopy}
+                  sharePrimary
+                  buttonHeightClass="h-11"
+                />
               </div>
             )}
 

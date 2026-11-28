@@ -4,7 +4,11 @@ import {
   getTelegramUpdates,
   type TelegramServiceOverrides,
 } from './telegramService.js';
-import { handleTelegramUpdate, type HandleUpdateOptions } from './botUpdateHandler.js';
+import {
+  handleTelegramUpdate,
+  type HandleUpdateOptions,
+  type TelegramUpdatePayload,
+} from './botUpdateHandler.js';
 
 export interface TelegramPollingController {
   stop: () => Promise<void>;
@@ -33,7 +37,6 @@ export function startTelegramPolling(
   async function pollLoop() {
     process.stdout.write('[Telegram Bot] Initializing long-polling mode...\n');
 
-    // Remove any registered webhook so Telegram permits getUpdates
     try {
       const delRes = await deleteTelegramWebhook({ botToken, apiBaseUrl });
       if (!delRes.ok && delRes.description) {
@@ -72,24 +75,25 @@ export function startTelegramPolling(
           }
 
           try {
-            await handleTelegramUpdate(update, db, options);
+            await handleTelegramUpdate(update as TelegramUpdatePayload, db, options);
           } catch (handlerErr) {
             process.stderr.write(
               `[Telegram Bot] Error handling update ${update?.update_id}: ${String(handlerErr)}\n`,
             );
           }
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (!isRunning) break;
-        if (err?.name === 'AbortError') break;
+        if (err instanceof Error && err.name === 'AbortError') break;
 
         consecutiveErrors++;
         const backoff = Math.min(
           30000,
           baseBackoff * Math.pow(2, Math.min(consecutiveErrors - 1, 4)),
         );
+        const msg = err instanceof Error ? err.message : String(err);
         process.stderr.write(
-          `[Telegram Bot] Polling error (${consecutiveErrors}): ${err?.message || String(err)}. Retrying in ${backoff}ms...\n`,
+          `[Telegram Bot] Polling error (${consecutiveErrors}): ${msg}. Retrying in ${backoff}ms...\n`,
         );
 
         await new Promise((resolve) => setTimeout(resolve, backoff));
@@ -111,15 +115,13 @@ export function startTelegramPolling(
         try {
           currentAbortController.abort();
         } catch {
-          // ignore abort errors
+          void 0;
         }
       }
       if (pollingPromise) {
         await pollingPromise;
       }
     },
-    isRunning() {
-      return isRunning;
-    },
+    isRunning: () => isRunning,
   };
 }

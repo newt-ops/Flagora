@@ -214,6 +214,62 @@ export function CalibratedScrubber({
   );
 }
 
+interface PresetOptionItem {
+  value: number;
+  label: string;
+  subtitle: string;
+}
+
+interface PresetOptionGridProps {
+  options: PresetOptionItem[];
+  selectedValue: number;
+  maxValue?: number;
+  onSelect: (value: number) => void;
+}
+
+function PresetOptionGrid({ options, selectedValue, maxValue, onSelect }: PresetOptionGridProps) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {options.map((option) => {
+        const isUnavailable = maxValue !== undefined && option.value > maxValue;
+        const isActive = selectedValue === option.value && !isUnavailable;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            disabled={isUnavailable}
+            onClick={() => {
+              triggerSelectionHaptic();
+              onSelect(option.value);
+            }}
+            className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all active:scale-95 disabled:opacity-40 disabled:pointer-events-none ${
+              isActive
+                ? 'bg-tg-button/15 ring-2 ring-tg-button/55'
+                : 'bg-tg-secondary-bg hover:bg-tg-secondary-bg/80'
+            }`}
+          >
+            <div>
+              <div className="text-xs font-bold text-tg-text">{option.label}</div>
+              <div className="text-[11px] text-tg-hint">
+                {isUnavailable ? `Max ${maxValue}` : option.subtitle}
+              </div>
+            </div>
+            <span
+              className={`inline-flex h-5 w-5 items-center justify-center rounded-full transition-all ${
+                isActive
+                  ? 'bg-tg-button text-tg-button-text scale-105'
+                  : 'bg-tg-section text-transparent'
+              }`}
+            >
+              <Check className="w-3 h-3" strokeWidth={2.8} />
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 interface PlayerSlotsStepProps {
   maxPlayers: number;
   onChangeMaxPlayers: (slots: number) => void;
@@ -279,40 +335,11 @@ export function PlayerSlotsStep({ maxPlayers, onChangeMaxPlayers }: PlayerSlotsS
         onChange={onChangeMaxPlayers}
       />
 
-      <div className="grid grid-cols-2 gap-2">
-        {SLOT_PRESET_OPTIONS.map((option) => {
-          const isActive = maxPlayers === option.value;
-          return (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => {
-                triggerSelectionHaptic();
-                onChangeMaxPlayers(option.value);
-              }}
-              className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all active:scale-95 ${
-                isActive
-                  ? 'bg-tg-button/15 ring-2 ring-tg-button/55'
-                  : 'bg-tg-secondary-bg hover:bg-tg-secondary-bg/80'
-              }`}
-            >
-              <div>
-                <div className="text-xs font-bold text-tg-text">{option.label}</div>
-                <div className="text-[11px] text-tg-hint">{option.subtitle}</div>
-              </div>
-              <span
-                className={`inline-flex h-5 w-5 items-center justify-center rounded-full transition-all ${
-                  isActive
-                    ? 'bg-tg-button text-tg-button-text scale-105'
-                    : 'bg-tg-section text-transparent'
-                }`}
-              >
-                <Check className="w-3 h-3" strokeWidth={2.8} />
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <PresetOptionGrid
+        options={SLOT_PRESET_OPTIONS}
+        selectedValue={maxPlayers}
+        onSelect={onChangeMaxPlayers}
+      />
     </section>
   );
 }
@@ -431,44 +458,12 @@ export function FlagCountStep({ continent, flagCount, onChangeFlagCount }: FlagC
         onChange={onChangeFlagCount}
       />
 
-      <div className="grid grid-cols-2 gap-2">
-        {FLAG_PRESET_OPTIONS.map((option) => {
-          const isUnavailable = option.value > effectiveMax;
-          const isActive = clampedFlagCount === option.value && !isUnavailable;
-          return (
-            <button
-              key={option.value}
-              type="button"
-              disabled={isUnavailable}
-              onClick={() => {
-                triggerSelectionHaptic();
-                onChangeFlagCount(option.value);
-              }}
-              className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all active:scale-95 disabled:opacity-40 disabled:pointer-events-none ${
-                isActive
-                  ? 'bg-tg-button/15 ring-2 ring-tg-button/55'
-                  : 'bg-tg-secondary-bg hover:bg-tg-secondary-bg/80'
-              }`}
-            >
-              <div>
-                <div className="text-xs font-bold text-tg-text">{option.label}</div>
-                <div className="text-[11px] text-tg-hint">
-                  {isUnavailable ? `Max ${effectiveMax}` : option.subtitle}
-                </div>
-              </div>
-              <span
-                className={`inline-flex h-5 w-5 items-center justify-center rounded-full transition-all ${
-                  isActive
-                    ? 'bg-tg-button text-tg-button-text scale-105'
-                    : 'bg-tg-section text-transparent'
-                }`}
-              >
-                <Check className="w-3 h-3" strokeWidth={2.8} />
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <PresetOptionGrid
+        options={FLAG_PRESET_OPTIONS}
+        selectedValue={clampedFlagCount}
+        maxValue={effectiveMax}
+        onSelect={onChangeFlagCount}
+      />
     </section>
   );
 }
@@ -559,40 +554,11 @@ export function TimerStep({ flagCount, durationSeconds, onChangeDurationSeconds 
         onChange={onChangeDurationSeconds}
       />
 
-      <div className="grid grid-cols-2 gap-2">
-        {DURATION_PRESET_OPTIONS.map((option) => {
-          const isActive = durationSeconds === option.value;
-          return (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => {
-                triggerSelectionHaptic();
-                onChangeDurationSeconds(option.value);
-              }}
-              className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all active:scale-95 ${
-                isActive
-                  ? 'bg-tg-button/15 ring-2 ring-tg-button/55'
-                  : 'bg-tg-secondary-bg hover:bg-tg-secondary-bg/80'
-              }`}
-            >
-              <div>
-                <div className="text-xs font-bold text-tg-text">{option.label}</div>
-                <div className="text-[11px] text-tg-hint">{option.subtitle}</div>
-              </div>
-              <span
-                className={`inline-flex h-5 w-5 items-center justify-center rounded-full transition-all ${
-                  isActive
-                    ? 'bg-tg-button text-tg-button-text scale-105'
-                    : 'bg-tg-section text-transparent'
-                }`}
-              >
-                <Check className="w-3 h-3" strokeWidth={2.8} />
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <PresetOptionGrid
+        options={DURATION_PRESET_OPTIONS}
+        selectedValue={durationSeconds}
+        onSelect={onChangeDurationSeconds}
+      />
     </section>
   );
 }

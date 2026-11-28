@@ -8,6 +8,7 @@ import {
   type BattleInfoResponse,
   type BattleStartPayload,
   type BattleFinishedPayload,
+  type CreateBattleOptions,
 } from '@flagora/core';
 import { useProfile } from './hooks/useProfile.js';
 import { useStore } from './store/useStore.js';
@@ -16,6 +17,8 @@ import { useDailyChallenge } from './hooks/useDailyChallenge.js';
 import { useStreakStatus } from './hooks/useStreakStatus.js';
 import { useBattleSocket } from './hooks/useBattleSocket.js';
 import { useProStatus } from './hooks/useProStatus.js';
+import { useDeepLinkLoader, type AppScreenName } from './hooks/useDeepLinkLoader.js';
+import { useBattleFallbackPoller } from './hooks/useBattleFallbackPoller.js';
 import {
   createChallenge,
   getChallengeInfo,
@@ -24,14 +27,10 @@ import {
   createBattle,
   createGroupBattle,
   getBattleInfo,
-  joinBattle,
-  joinGroupBattle,
   cancelGroupBattle,
   claimDailyStreak,
 } from './services/apiClient.js';
 import { shareChallenge } from './features/challenge/challengeShareHelpers.js';
-import { getChallengeStartParam } from './features/challenge/challengeViewHelpers.js';
-import { getBattleStartParam } from './features/battle/battleHelpers.js';
 import { ProfileCard } from './features/profile/ProfileCard.js';
 import { GameScreen } from './features/game/GameScreen.js';
 import { ResultsScreen } from './features/game/ResultsScreen.js';
@@ -61,17 +60,7 @@ export function App() {
   const { streakStatus, refetchStreakStatus } = useStreakStatus(sessionToken);
   const { proStatus, isPro, refetchProStatus } = useProStatus(sessionToken);
 
-  const [screen, setScreen] = useState<
-    | 'profile'
-    | 'playing'
-    | 'results'
-    | 'leaderboard'
-    | 'challenge_landing'
-    | 'head_to_head'
-    | 'battle_lobby'
-    | 'battle_live'
-    | 'battle_result'
-  >('profile');
+  const [screen, setScreen] = useState<AppScreenName>('profile');
   const [runMode, setRunMode] = useState<'practice' | 'daily' | 'challenge' | 'custom'>('practice');
   const [activeTab, setActiveTab] = useState<NavTab>('play');
   const [activeRole, setActiveRole] = useState<'challenger' | 'opponent' | null>(null);
@@ -85,7 +74,6 @@ export function App() {
   const [isStartingChallenge, setIsStartingChallenge] = useState(false);
   const [isAcceptingChallenge, setIsAcceptingChallenge] = useState(false);
   const [isStartingRematch, setIsStartingRematch] = useState(false);
-  const [isLoadingChallengeInfo, setIsLoadingChallengeInfo] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
 
   const [activeBattleId, setActiveBattleId] = useState<string | null>(null);
@@ -95,11 +83,10 @@ export function App() {
     null,
   );
   const [isStartingBattle, setIsStartingBattle] = useState(false);
-  const [lastBattleConfig, setLastBattleConfig] = useState<
-    { continent?: string; flagCount?: number; durationSeconds?: number } | undefined
-  >(undefined);
+  const [lastBattleConfig, setLastBattleConfig] = useState<CreateBattleOptions | undefined>(
+    undefined,
+  );
   const [isStartingGroupBattle, setIsStartingGroupBattle] = useState(false);
-  const [isLoadingBattleInfo, setIsLoadingBattleInfo] = useState(false);
   const [isStreakModalOpen, setIsStreakModalOpen] = useState(false);
   const [streakForceReset, setStreakForceReset] = useState(false);
   const autoShownStreakKeyRef = useRef<string | null>(null);
@@ -144,169 +131,61 @@ export function App() {
     },
   });
 
-  const checkBattleFinishedFallback = useCallback(async () => {
-    if (!sessionToken || !activeBattleId) return;
-    try {
-      const info = await getBattleInfo(sessionToken, activeBattleId);
-      if (info.status === 'completed') {
-        setActiveBattleInfo(info);
-        if (info.challengerResult && info.opponentResult) {
-          setActiveBattleFinished({
-            battleId: info.battleId,
-            winner: info.winner || 'tie',
-            challengerScore: info.challengerScore ?? 0,
-            opponentScore: info.opponentScore ?? 0,
-            completedAt: String(info.completedAt || new Date().toISOString()),
-            challengerResult: info.challengerResult,
-            opponentResult: info.opponentResult,
-          });
-        }
-        setScreen('battle_result');
-        void queryClient.invalidateQueries({ queryKey: ['profile'] });
-        void queryClient.invalidateQueries({ queryKey: ['badges', 'me'] });
-        void queryClient.invalidateQueries({ queryKey: ['streak-status'] });
+  const handleBattleFallbackCompleted = useCallback(
+    (info: BattleInfoResponse, finishedPayload?: BattleFinishedPayload) => {
+      setActiveBattleInfo(info);
+      if (finishedPayload) {
+        setActiveBattleFinished(finishedPayload);
       }
-    } catch {
-      void 0;
-    }
-  }, [sessionToken, activeBattleId, queryClient]);
+      setScreen('battle_result');
+    },
+    [],
+  );
 
-  useEffect(() => {
-    if (screen !== 'battle_live' || !activeBattleId || !sessionToken) return;
+  const { checkBattleFinishedFallback } = useBattleFallbackPoller({
+    isActive: screen === 'battle_live',
+    sessionToken,
+    battleId: activeBattleId,
+    onCompleted: handleBattleFallbackCompleted,
+  });
 
-    const fallbackTimer = setTimeout(() => {
-      void checkBattleFinishedFallback();
-    }, 62000);
+  const handleBattleDeepLinkResolved = useCallback(
+    (payload: {
+      battleId: string;
+      info: BattleInfoResponse;
+      screen: 'battle_lobby' | 'battle_live' | 'battle_result';
+      startPayload?: BattleStartPayload;
+    }) => {
+      setActiveBattleId(payload.battleId);
+      setActiveBattleInfo(payload.info);
+      if (payload.startPayload) {
+        setActiveBattleStart(payload.startPayload);
+      }
+      setScreen(payload.screen);
+    },
+    [],
+  );
 
-    const interval = setInterval(() => {
-      void checkBattleFinishedFallback();
-    }, 3000);
+  const handleChallengeDeepLinkResolved = useCallback(
+    (payload: {
+      challengeId: string;
+      info: ChallengeInfoResponse;
+      screen: 'challenge_landing' | 'head_to_head';
+    }) => {
+      setActiveChallengeId(payload.challengeId);
+      setActiveChallengeInfo(payload.info);
+      setScreen(payload.screen);
+    },
+    [],
+  );
 
-    return () => {
-      clearTimeout(fallbackTimer);
-      clearInterval(interval);
-    };
-  }, [screen, activeBattleId, sessionToken, checkBattleFinishedFallback]);
-
-  useEffect(() => {
-    if (!sessionToken || !profile) {
-      return;
-    }
-
-    const initialBattleId = getBattleStartParam();
-    if (initialBattleId) {
-      let isMounted = true;
-      setIsLoadingBattleInfo(true);
-      getBattleInfo(sessionToken, initialBattleId)
-        .then(async (info) => {
-          if (!isMounted) {
-            return;
-          }
-          setActiveBattleId(info.battleId);
-          setActiveBattleInfo(info);
-          if (info.status === 'completed') {
-            setScreen('battle_result');
-          } else {
-            const isGroup = Boolean(info.isGroupBattle);
-            const isParticipant = isGroup
-              ? Boolean(info.participants?.some((p) => p.userId === profile?.telegramUserId))
-              : Boolean(info.isChallenger || info.opponentUserId === profile?.telegramUserId);
-
-            if (
-              info.status === 'in_progress' &&
-              isParticipant &&
-              info.flags &&
-              info.flags.length > 0
-            ) {
-              setActiveBattleStart({
-                battleId: info.battleId,
-                startedAt:
-                  typeof info.startedAt === 'string'
-                    ? info.startedAt
-                    : info.startedAt
-                      ? new Date(info.startedAt).toISOString()
-                      : new Date().toISOString(),
-                runDurationMs: (info.durationSeconds ?? 60) * 1000,
-                flags: info.flags,
-                challengerRunId: info.myRunId || '',
-                opponentRunId: '',
-              });
-              setScreen('battle_live');
-            } else {
-              if (info.isJoinable && !isParticipant) {
-                try {
-                  if (isGroup) {
-                    await joinGroupBattle(sessionToken, info.battleId);
-                  } else {
-                    await joinBattle(sessionToken, info.battleId);
-                  }
-                  const refreshed = await getBattleInfo(sessionToken, info.battleId);
-                  if (isMounted) {
-                    setActiveBattleInfo(refreshed);
-                  }
-                } catch (joinErr) {
-                  console.error('Failed to auto-join battle:', joinErr);
-                }
-              }
-              setScreen('battle_lobby');
-            }
-          }
-        })
-        .catch((err) => {
-          if (!isMounted) {
-            return;
-          }
-          const message = err instanceof Error ? err.message : 'Failed to load battle';
-          setStartError(message);
-        })
-        .finally(() => {
-          if (isMounted) {
-            setIsLoadingBattleInfo(false);
-          }
-        });
-
-      return () => {
-        isMounted = false;
-      };
-    }
-
-    const initialChallengeId = getChallengeStartParam();
-    if (!initialChallengeId) {
-      return;
-    }
-
-    let isMounted = true;
-    setIsLoadingChallengeInfo(true);
-    getChallengeInfo(sessionToken, initialChallengeId)
-      .then((info) => {
-        if (!isMounted) {
-          return;
-        }
-        setActiveChallengeId(info.challengeId);
-        setActiveChallengeInfo(info);
-        if (info.status === 'completed') {
-          setScreen('head_to_head');
-        } else {
-          setScreen('challenge_landing');
-        }
-      })
-      .catch((err) => {
-        if (!isMounted) {
-          return;
-        }
-        const message = err instanceof Error ? err.message : 'Failed to load challenge';
-        setStartError(message);
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsLoadingChallengeInfo(false);
-        }
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [sessionToken, profile]);
+  const { isLoadingChallengeInfo, isLoadingBattleInfo } = useDeepLinkLoader({
+    sessionToken,
+    profile,
+    onBattleResolved: handleBattleDeepLinkResolved,
+    onChallengeResolved: handleChallengeDeepLinkResolved,
+    onError: setStartError,
+  });
 
   const handleStartPractice = async (
     rawOptions?:
@@ -317,9 +196,7 @@ export function App() {
         }
       | unknown,
   ) => {
-    if (!sessionToken) {
-      return;
-    }
+    if (!sessionToken) return;
     setStartError(null);
 
     const isOptionsObject =
@@ -342,15 +219,12 @@ export function App() {
       setCurrentRun(run);
       setScreen('playing');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to start run';
-      setStartError(message);
+      setStartError(err instanceof Error ? err.message : 'Failed to start run');
     }
   };
 
   const handleStartDaily = async () => {
-    if (!sessionToken) {
-      return;
-    }
+    if (!sessionToken) return;
     setStartError(null);
     try {
       const run = await startDaily();
@@ -358,15 +232,12 @@ export function App() {
       setCurrentRun(run);
       setScreen('playing');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to start daily challenge';
-      setStartError(message);
+      setStartError(err instanceof Error ? err.message : 'Failed to start daily challenge');
     }
   };
 
   const handleStartChallenge = async () => {
-    if (!sessionToken) {
-      return;
-    }
+    if (!sessionToken) return;
     setStartError(null);
     setIsStartingChallenge(true);
     try {
@@ -377,17 +248,14 @@ export function App() {
       setCurrentRun(response);
       setScreen('playing');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to start challenge';
-      setStartError(message);
+      setStartError(err instanceof Error ? err.message : 'Failed to start challenge');
     } finally {
       setIsStartingChallenge(false);
     }
   };
 
   const handleAcceptChallenge = async () => {
-    if (!sessionToken || !activeChallengeId) {
-      return;
-    }
+    if (!sessionToken || !activeChallengeId) return;
     setStartError(null);
     setIsAcceptingChallenge(true);
     try {
@@ -397,17 +265,14 @@ export function App() {
       setCurrentRun(response);
       setScreen('playing');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to accept challenge';
-      setStartError(message);
+      setStartError(err instanceof Error ? err.message : 'Failed to accept challenge');
     } finally {
       setIsAcceptingChallenge(false);
     }
   };
 
   const handleRematch = async () => {
-    if (!sessionToken || !activeChallengeId) {
-      return;
-    }
+    if (!sessionToken || !activeChallengeId) return;
     setStartError(null);
     setIsStartingRematch(true);
     try {
@@ -418,17 +283,14 @@ export function App() {
       setCurrentRun(response);
       setScreen('playing');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to create rematch';
-      setStartError(message);
+      setStartError(err instanceof Error ? err.message : 'Failed to create rematch');
     } finally {
       setIsStartingRematch(false);
     }
   };
 
   const handleShareChallenge = () => {
-    if (!activeChallengeId || !lastResult) {
-      return;
-    }
+    if (!activeChallengeId || !lastResult) return;
     shareChallenge(activeChallengeId, lastResult.totalScore, undefined, sessionToken);
   };
 
@@ -454,17 +316,16 @@ export function App() {
     setScreen('results');
   };
 
-  const handleStartBattle = async (config?: {
-    continent?: 'world' | 'africa' | 'asia' | 'europe' | 'americas' | 'oceania';
-    flagCount?: number;
-    durationSeconds?: number;
-  }) => {
-    if (!sessionToken) {
-      return;
-    }
+  const launchBattleLobby = async (config?: CreateBattleOptions, resetResultState = false) => {
+    if (!sessionToken) return;
     setStartError(null);
     setIsStartingBattle(true);
-    setLastBattleConfig(config);
+    if (resetResultState) {
+      setActiveBattleStart(null);
+      setActiveBattleFinished(null);
+    } else {
+      setLastBattleConfig(config);
+    }
     try {
       const response = await createBattle(sessionToken, config);
       setActiveBattleId(response.battleId);
@@ -472,17 +333,14 @@ export function App() {
       setActiveBattleInfo(info);
       setScreen('battle_lobby');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to create battle';
-      setStartError(message);
+      setStartError(err instanceof Error ? err.message : 'Failed to create battle');
     } finally {
       setIsStartingBattle(false);
     }
   };
 
   const handleStartGroupBattle = async (config?: GroupBattleCustomConfig | number) => {
-    if (!sessionToken) {
-      return;
-    }
+    if (!sessionToken) return;
     setStartError(null);
     setIsStartingGroupBattle(true);
     try {
@@ -492,41 +350,9 @@ export function App() {
       setActiveBattleInfo(info);
       setScreen('battle_lobby');
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to create group battle';
-      setStartError(message);
+      setStartError(err instanceof Error ? err.message : 'Failed to create group battle');
     } finally {
       setIsStartingGroupBattle(false);
-    }
-  };
-
-  const handleBattleAgain = async () => {
-    if (!sessionToken) {
-      return;
-    }
-    setStartError(null);
-    setIsStartingBattle(true);
-    setActiveBattleStart(null);
-    setActiveBattleFinished(null);
-    try {
-      const response = await createBattle(
-        sessionToken,
-        lastBattleConfig as
-          | {
-              continent?: 'world' | 'africa' | 'asia' | 'europe' | 'americas' | 'oceania';
-              flagCount?: number;
-              durationSeconds?: number;
-            }
-          | undefined,
-      );
-      setActiveBattleId(response.battleId);
-      const info = await getBattleInfo(sessionToken, response.battleId);
-      setActiveBattleInfo(info);
-      setScreen('battle_lobby');
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to create battle';
-      setStartError(message);
-    } finally {
-      setIsStartingBattle(false);
     }
   };
 
@@ -545,14 +371,8 @@ export function App() {
     setActiveBattleFinished(null);
   };
 
-  const handleOpenGlobalLeaderboard = () => {
-    setLeaderboardMode('global');
-    setActiveTab('leaderboard');
-    setScreen('profile');
-  };
-
-  const handleOpenDailyLeaderboard = () => {
-    setLeaderboardMode('daily');
+  const handleOpenLeaderboardTab = (mode: 'global' | 'daily') => {
+    setLeaderboardMode(mode);
     setActiveTab('leaderboard');
     setScreen('profile');
   };
@@ -588,21 +408,13 @@ export function App() {
       return;
     }
 
-    const todayStr = getUtcDateString();
-    const sessionKey = `${profile.telegramUserId}:${todayStr}`;
+    const sessionKey = `${profile.telegramUserId}:${getUtcDateString()}`;
     const hasPendingClaim = Boolean(streakStatus.canClaimToday ?? !streakStatus.hasClaimedToday);
-    if (!hasPendingClaim) {
-      return;
-    }
+    if (!hasPendingClaim) return;
 
     const daysMissed = streakStatus.daysSinceLastPlayed ?? 0;
-    if (streakStatus.isAtRisk && daysMissed === 2) {
-      return;
-    }
-
-    if (autoShownStreakKeyRef.current === sessionKey) {
-      return;
-    }
+    if (streakStatus.isAtRisk && daysMissed === 2) return;
+    if (autoShownStreakKeyRef.current === sessionKey) return;
 
     autoShownStreakKeyRef.current = sessionKey;
     setStreakForceReset(Boolean(streakStatus.isAtRisk && daysMissed > 2));
@@ -639,8 +451,7 @@ export function App() {
       void queryClient.invalidateQueries({ queryKey: ['profile'] });
       void queryClient.invalidateQueries({ queryKey: ['streak-status'] });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to claim daily streak';
-      toast.error(message);
+      toast.error(err instanceof Error ? err.message : 'Failed to claim daily streak');
     }
   }, [sessionToken, streakForceReset, profile, setProfile, queryClient]);
 
@@ -648,9 +459,7 @@ export function App() {
     <main className="flex min-h-screen flex-col items-center justify-start bg-tg-secondary-bg text-tg-text pl-[max(0.875rem,calc(var(--app-safe-left,0px)+0.875rem))] pr-[max(0.875rem,calc(var(--app-safe-right,0px)+0.875rem))] sm:px-4 pt-[calc(var(--app-safe-top,0px)+1.25rem)] pb-[calc(var(--app-safe-bottom,0px)+5.5rem)]">
       <ToastContainer />
       {isLoading && <PlaySkeleton />}
-
       {isLoadingChallengeInfo && <CardSkeleton message="Loading challenge..." />}
-
       {isLoadingBattleInfo && <CardSkeleton message="Loading live battle..." />}
 
       {!isLoading && isNotInTelegram && (
@@ -701,9 +510,9 @@ export function App() {
                 onStartCustomGame={handleStartPractice}
                 onStartDaily={handleStartDaily}
                 onChallengeFriend={handleStartChallenge}
-                onBattleFriend={handleStartBattle}
+                onBattleFriend={(cfg) => void launchBattleLobby(cfg, false)}
                 onStartGroupBattle={handleStartGroupBattle}
-                onViewDailyLeaderboard={handleOpenDailyLeaderboard}
+                onViewDailyLeaderboard={() => handleOpenLeaderboardTab('daily')}
                 onNavigateToProfile={() => setActiveTab('profile')}
                 isPro={isPro}
                 onRefetchProfile={refetch}
@@ -731,7 +540,6 @@ export function App() {
                   currentUserId={profile.telegramUserId}
                   initialMode={leaderboardMode}
                   onBack={() => setActiveTab('play')}
-                  showBackButton={false}
                   onPlay={handleStartPractice}
                   onPlayDaily={handleStartDaily}
                   isStarting={isStarting || isStartingDaily}
@@ -872,7 +680,7 @@ export function App() {
           finishedPayload={activeBattleFinished || battleFinishedPayload}
           battleInfo={activeBattleInfo}
           currentUserId={profile.telegramUserId}
-          onBattleAgain={handleBattleAgain}
+          onBattleAgain={() => void launchBattleLobby(lastBattleConfig, true)}
           onBackToProfile={handleBackToProfile}
           isStartingBattleAgain={isStartingBattle}
           groupPodium={battleGroupPodium || activeBattleInfo?.podium}
@@ -889,8 +697,8 @@ export function App() {
           mode={runMode}
           onPlayAgain={() => void handleStartPractice()}
           onBackToProfile={handleBackToProfile}
-          onViewLeaderboard={
-            runMode === 'daily' ? handleOpenDailyLeaderboard : handleOpenGlobalLeaderboard
+          onViewLeaderboard={() =>
+            handleOpenLeaderboardTab(runMode === 'daily' ? 'daily' : 'global')
           }
           onShareChallenge={handleShareChallenge}
           isStartingAgain={isStarting}
@@ -909,6 +717,7 @@ export function App() {
           dailyAttempted={Boolean(dailyStatus?.attempted)}
         />
       )}
+
       {profile && (
         <DailyStreakModal
           isOpen={isStreakModalOpen}

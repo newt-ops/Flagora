@@ -1,3 +1,4 @@
+import { calculateFlagPoints, getCountryByIsoCode, isTier4Flag } from '@flagora/core';
 import { Timer, Check, X, Sparkles, AlertCircle } from '../../components/ui/icons.js';
 
 export interface PlayFeedbackState {
@@ -5,6 +6,43 @@ export interface PlayFeedbackState {
   pointsThisFlag: number;
   isTier4?: boolean;
   correctCountryName?: string;
+}
+
+export function evaluateOptimisticAnswer(params: {
+  isoCode?: string;
+  choiceText: string;
+  currentCombo: number;
+  runningScore: number;
+}): {
+  isCorrect: boolean;
+  nextCombo: number;
+  pointsThisFlag: number;
+  nextRunningTotal: number;
+  feedback: PlayFeedbackState;
+} {
+  const correctCountry = params.isoCode ? getCountryByIsoCode(params.isoCode) : undefined;
+  const correctCountryName = correctCountry?.name;
+  const isCorrect = Boolean(
+    correctCountryName &&
+    params.choiceText.trim().toLowerCase() === correctCountryName.toLowerCase(),
+  );
+  const nextCombo = isCorrect ? params.currentCombo + 1 : 0;
+  const pointsThisFlag = isCorrect ? calculateFlagPoints(correctCountry?.tier ?? 1, nextCombo) : 0;
+  const nextRunningTotal = params.runningScore + pointsThisFlag;
+  const isTier4 = params.isoCode ? isTier4Flag(params.isoCode) : false;
+
+  return {
+    isCorrect,
+    nextCombo,
+    pointsThisFlag,
+    nextRunningTotal,
+    feedback: {
+      correct: isCorrect,
+      pointsThisFlag,
+      isTier4,
+      correctCountryName,
+    },
+  };
 }
 
 interface PlayTimerBarProps {
