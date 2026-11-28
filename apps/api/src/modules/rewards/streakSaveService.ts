@@ -6,7 +6,7 @@ import {
   type StreakSaveSuccessResponse,
   type StreakClaimResponse,
   STREAK_SAVE_PIN_COST,
-  DAILY_STREAK_CLAIM_PIN_REWARD,
+  getStreakClaimRewardPins,
   getUtcDateString,
   getYesterdayUtcDateString,
   calculateStreak,
@@ -153,21 +153,28 @@ export async function claimDailyStreak(
     weeklyDays = seeded.days.filter((d) => d.isCompleted).map((d) => d.date);
   }
   const mergedWeeklyDays = mergeWeeklyStreakDays(weeklyDays, todayStr, todayStr);
-  const pinsEarned = DAILY_STREAK_CLAIM_PIN_REWARD;
+  const pinsEarned = getStreakClaimRewardPins(nextStreak);
+
+  const updateOperation: {
+    $inc?: { pins: number };
+    $set: Partial<PlayerProfile>;
+  } = {
+    $set: {
+      currentStreak: nextStreak,
+      longestStreak: nextLongest,
+      lastPlayedDate: todayStr,
+      lastStreakClaimDate: todayStr,
+      weeklyStreakDays: mergedWeeklyDays,
+      updatedAt: now,
+    },
+  };
+  if (pinsEarned > 0) {
+    updateOperation.$inc = { pins: pinsEarned };
+  }
 
   const updateResult = await profilesCollection.findOneAndUpdate(
     { telegramUserId, lastStreakClaimDate: { $ne: todayStr } },
-    {
-      $inc: { pins: pinsEarned },
-      $set: {
-        currentStreak: nextStreak,
-        longestStreak: nextLongest,
-        lastPlayedDate: todayStr,
-        lastStreakClaimDate: todayStr,
-        weeklyStreakDays: mergedWeeklyDays,
-        updatedAt: now,
-      },
-    },
+    updateOperation,
     { returnDocument: 'after' },
   );
 

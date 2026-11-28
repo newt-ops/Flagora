@@ -8,6 +8,8 @@ import {
   getDaysDifference,
   buildWeeklyStreakTrack,
   computeDailyStreakState,
+  getStreakClaimRewardPins,
+  isStreakMilestoneDay,
   DAILY_STREAK_CLAIM_PIN_REWARD,
   type PlayerProfile,
 } from '@flagora/core';
@@ -313,7 +315,7 @@ describe('daily play streak rules and integration', () => {
       assert.equal(track.completedBeforeTodayCount, 4);
     });
 
-    it('computes 7 -> 8 transition on consecutive comeback day', () => {
+    it('computes 7 -> 8 transition on consecutive comeback day with 0 milestone pins', () => {
       const state = computeDailyStreakState(
         {
           currentStreak: 7,
@@ -327,9 +329,23 @@ describe('daily play streak rules and integration', () => {
       assert.equal(state.isAtRisk, false);
       assert.equal(state.previousStreak, 7);
       assert.equal(state.nextStreak, 8);
+      assert.equal(state.claimRewardPins, 0);
     });
 
-    it('claimDailyStreak increments 7 -> 8, awards pins, is idempotent, and avoids double-counting on finishRun', async () => {
+    it('awards pins only on 7-day streak milestones', () => {
+      assert.equal(isStreakMilestoneDay(0), false);
+      assert.equal(isStreakMilestoneDay(1), false);
+      assert.equal(isStreakMilestoneDay(6), false);
+      assert.equal(isStreakMilestoneDay(7), true);
+      assert.equal(isStreakMilestoneDay(8), false);
+      assert.equal(isStreakMilestoneDay(14), true);
+      assert.equal(getStreakClaimRewardPins(6), 0);
+      assert.equal(getStreakClaimRewardPins(7), DAILY_STREAK_CLAIM_PIN_REWARD);
+      assert.equal(getStreakClaimRewardPins(8), 0);
+      assert.equal(getStreakClaimRewardPins(14), DAILY_STREAK_CLAIM_PIN_REWARD);
+    });
+
+    it('claimDailyStreak increments 7 -> 8 without extra pins, is idempotent, and avoids double-counting on finishRun', async () => {
       const profiles = db.collection<PlayerProfile>('profiles');
       const userId = 5001;
       const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -356,6 +372,7 @@ describe('daily play streak rules and integration', () => {
       assert.equal(statusBefore.canClaimToday, true);
       assert.equal(statusBefore.previousStreak, 7);
       assert.equal(statusBefore.nextStreak, 8);
+      assert.equal(statusBefore.claimRewardPins, 0);
 
       const claim1 = await claimDailyStreak(userId, db);
       assert.equal(claim1.claimed, true);
@@ -363,8 +380,8 @@ describe('daily play streak rules and integration', () => {
       assert.equal(claim1.previousStreak, 7);
       assert.equal(claim1.currentStreak, 8);
       assert.equal(claim1.longestStreak, 8);
-      assert.equal(claim1.pinsEarned, DAILY_STREAK_CLAIM_PIN_REWARD);
-      assert.equal(claim1.pins, 100 + DAILY_STREAK_CLAIM_PIN_REWARD);
+      assert.equal(claim1.pinsEarned, 0);
+      assert.equal(claim1.pins, 100);
       assert.equal(claim1.lastPlayedDate, today);
       assert.equal(claim1.lastStreakClaimDate, today);
       assert.ok(claim1.weeklyStreakDays.includes(today));
@@ -374,12 +391,69 @@ describe('daily play streak rules and integration', () => {
       assert.equal(claim2.alreadyClaimed, true);
       assert.equal(claim2.currentStreak, 8);
       assert.equal(claim2.pinsEarned, 0);
-      assert.equal(claim2.pins, 100 + DAILY_STREAK_CLAIM_PIN_REWARD);
+      assert.equal(claim2.pins, 100);
 
       const run = await createRun(userId, db);
       const runFinish = await finishRun(run.runId, userId, db);
       assert.equal(runFinish.currentStreak, 8);
       assert.equal(runFinish.streakChange, 'unchanged');
+    });
+
+    it('claimDailyStreak awards 15 pins on every 7-day streak milestone (Day 7 and Day 14)', async () => {
+      const profiles = db.collection<PlayerProfile>('profiles');
+      const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
+      const day7UserId = 5003;
+      await profiles.insertOne({
+        telegramUserId: day7UserId,
+        firstName: 'Milestone7',
+        pins: 100,
+        xp: 0,
+        level: 1,
+        currentStreak: 6,
+        longestStreak: 6,
+        gamesPlayed: 6,
+        bestScore: 500,
+        lastPlayedDate: yesterday,
+        lastStreakClaimDate: yesterday,
+        weeklyStreakDays: [yesterday],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const statusDay7 = await getStreakStatus(day7UserId, db);
+      assert.equal(statusDay7.nextStreak, 7);
+      assert.equal(statusDay7.claimRewardPins, DAILY_STREAK_CLAIM_PIN_REWARD);
+
+      const claimDay7 = await claimDailyStreak(day7UserId, db);
+      assert.equal(claimDay7.claimed, true);
+      assert.equal(claimDay7.currentStreak, 7);
+      assert.equal(claimDay7.pinsEarned, DAILY_STREAK_CLAIM_PIN_REWARD);
+      assert.equal(claimDay7.pins, 100 + DAILY_STREAK_CLAIM_PIN_REWARD);
+
+      const day14UserId = 5004;
+      await profiles.insertOne({
+        telegramUserId: day14UserId,
+        firstName: 'Milestone14',
+        pins: 200,
+        xp: 0,
+        level: 2,
+        currentStreak: 13,
+        longestStreak: 13,
+        gamesPlayed: 13,
+        bestScore: 700,
+        lastPlayedDate: yesterday,
+        lastStreakClaimDate: yesterday,
+        weeklyStreakDays: [yesterday],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const claimDay14 = await claimDailyStreak(day14UserId, db);
+      assert.equal(claimDay14.claimed, true);
+      assert.equal(claimDay14.currentStreak, 14);
+      assert.equal(claimDay14.pinsEarned, DAILY_STREAK_CLAIM_PIN_REWARD);
+      assert.equal(claimDay14.pins, 200 + DAILY_STREAK_CLAIM_PIN_REWARD);
     });
 
     it('claimDailyStreak supports forceReset to start Day 1 after missed days', async () => {

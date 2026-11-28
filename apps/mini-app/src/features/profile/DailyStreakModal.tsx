@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import type { StreakStatusResponse } from '@flagora/core';
-import { RotateCcw, Coins as Pins, X } from '../../components/ui/icons.js';
+import { Coins as Pins } from '../../components/ui/icons.js';
 import { triggerHaptic } from '../../telegram/haptics.js';
 import { buildDailyStreakModalViewModel } from './dailyStreakModalHelpers.js';
 
@@ -65,7 +65,6 @@ export function DailyStreakModal({
   const [stepConnectorFilled, setStepConnectorFilled] = useState(false);
   const [stepTodayActive, setStepTodayActive] = useState(false);
   const [stepCopyRevealed, setStepCopyRevealed] = useState(false);
-  const [isReplayingSpin, setIsReplayingSpin] = useState(false);
   const [isClaiming, setIsClaiming] = useState(false);
   const [hasCelebrated, setHasCelebrated] = useState(false);
   const [celebratedRewardPins, setCelebratedRewardPins] = useState<number | null>(null);
@@ -386,13 +385,6 @@ export function DailyStreakModal({
     }
   }, []);
 
-  const handleReplay = () => {
-    setIsReplayingSpin(true);
-    setTimeout(() => setIsReplayingSpin(false), 500);
-    triggerHaptic('success');
-    runChoreography();
-  };
-
   const handleContinueClick = async () => {
     if (isClaiming || hasCelebrated) return;
 
@@ -445,32 +437,6 @@ export function DailyStreakModal({
         }`}
       >
         <div className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 w-48 h-48 rounded-full bg-tg-button/10 blur-2xl" />
-
-        <div className="relative z-10 flex items-center justify-between mb-1">
-          <button
-            type="button"
-            onClick={handleReplay}
-            aria-label="Replay streak animation"
-            className="inline-flex items-center gap-1.5 h-7 px-3 rounded-full bg-tg-secondary-bg border border-tg-separator text-tg-button text-xs font-semibold hover:opacity-90 active:scale-95 transition-all outline-none focus:outline-none"
-          >
-            <RotateCcw
-              className={`h-3 w-3 transition-transform duration-500 ${
-                isReplayingSpin ? '-rotate-[360deg]' : ''
-              }`}
-            />
-            <span>Replay</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isClaiming}
-            aria-label="Close streak modal"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-tg-secondary-bg border border-tg-separator text-tg-hint hover:text-tg-text transition-colors outline-none focus:outline-none"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
 
         <div
           ref={flameStageRef}
@@ -591,7 +557,7 @@ export function DailyStreakModal({
           {vm.canClaim && vm.rewardPins > 0 && (
             <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-tg-button/15 px-3 py-1 text-xs font-bold text-tg-button">
               <Pins className="h-3.5 w-3.5 text-tg-button" />
-              <span>+{vm.rewardPins} Daily Streak Pins</span>
+              <span>+{vm.rewardPins} Pins · 7-Day Milestone</span>
             </div>
           )}
         </div>
@@ -609,7 +575,7 @@ export function DailyStreakModal({
               ? (celebratedRewardPins ?? 0) > 0
                 ? `Claimed +${celebratedRewardPins} Pins!`
                 : 'Streak Active!'
-              : vm.canClaim
+              : vm.canClaim && vm.rewardPins > 0
                 ? 'Continue & Claim'
                 : 'Continue'}
           </span>

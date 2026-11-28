@@ -82,6 +82,15 @@ export function calculateStreak(
 }
 
 export const DAILY_STREAK_CLAIM_PIN_REWARD = 15;
+export const STREAK_MILESTONE_INTERVAL_DAYS = 7;
+
+export function isStreakMilestoneDay(streakDays: number): boolean {
+  return streakDays > 0 && streakDays % STREAK_MILESTONE_INTERVAL_DAYS === 0;
+}
+
+export function getStreakClaimRewardPins(streakDays: number): number {
+  return isStreakMilestoneDay(streakDays) ? DAILY_STREAK_CLAIM_PIN_REWARD : 0;
+}
 
 const WEEKDAY_SHORT_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
 
@@ -230,6 +239,6 @@ export function computeDailyStreakState(
     canClaimToday,
     previousStreak,
     nextStreak,
-    claimRewardPins: DAILY_STREAK_CLAIM_PIN_REWARD,
+    claimRewardPins: canClaimToday ? getStreakClaimRewardPins(nextStreak) : 0,
   };
 }

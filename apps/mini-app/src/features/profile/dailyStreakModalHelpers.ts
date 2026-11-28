@@ -1,7 +1,7 @@
 import {
   buildWeeklyStreakTrack,
   getUtcDateString,
-  DAILY_STREAK_CLAIM_PIN_REWARD,
+  getStreakClaimRewardPins,
   type StreakStatusResponse,
   type WeeklyStreakDayItem,
 } from '@flagora/core';
@@ -78,16 +78,21 @@ export function buildDailyStreakModalViewModel(
 
   const targetConnectorPercent = Number(((track.todayIndex / 6) * 100).toFixed(2));
 
-  const rewardPins = canClaim
-    ? (streakStatus?.claimRewardPins ?? DAILY_STREAK_CLAIM_PIN_REWARD)
-    : 0;
+  const milestoneReward = getStreakClaimRewardPins(nextStreak);
+  const rewardPins =
+    canClaim && milestoneReward > 0
+      ? streakStatus?.claimRewardPins && streakStatus.claimRewardPins > 0
+        ? streakStatus.claimRewardPins
+        : milestoneReward
+      : 0;
 
   const headline =
     nextStreak <= 1 ? `Streak ignited, ${displayName}!` : `You're on fire, ${displayName}!`;
 
-  const subtitle = canClaim
-    ? `Claim +${rewardPins} Pins and keep your ${nextStreak}-day flag streak alive.`
-    : `Complete a flag round daily to keep your ${nextStreak}-day streak alive.`;
+  const subtitle =
+    canClaim && rewardPins > 0
+      ? `${nextStreak}-day milestone! Claim +${rewardPins} Pins and keep your streak alive.`
+      : `Complete a flag round daily to keep your ${nextStreak}-day streak alive.`;
 
   return {
     previousStreak,
