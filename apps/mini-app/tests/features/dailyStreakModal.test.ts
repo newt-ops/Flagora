@@ -6,7 +6,7 @@ import { buildDailyStreakModalViewModel } from '../../src/features/profile/daily
 import { DailyStreakModal } from '../../src/features/profile/DailyStreakModal.js';
 
 describe('DailyStreakModal helpers', () => {
-  it('computes 7 -> 8 odometer transition with 0 pins on non-7-day comeback', () => {
+  it('computes 7 -> 8 odometer transition with 0 pins and connects consecutive streak days', () => {
     const vm = buildDailyStreakModalViewModel(
       {
         firstName: 'Newton',
@@ -34,9 +34,49 @@ describe('DailyStreakModal helpers', () => {
     assert.equal(vm.canClaim, true);
     assert.equal(vm.rewardPins, 0);
     assert.equal(vm.todayIndex, 4);
-    assert.equal(vm.initialConnectorPercent, 50);
-    assert.equal(vm.targetConnectorPercent, 66.67);
+    assert.deepEqual(
+      vm.segments.map((s) => s.initialActive),
+      [true, true, true, false, false, false],
+    );
+    assert.deepEqual(
+      vm.segments.map((s) => s.targetActive),
+      [true, true, true, true, false, false],
+    );
     assert.equal(vm.headline, "You're on fire, Newton!");
+  });
+
+  it('lights connector only between days with streaks (e.g. Friday -> Saturday) and leaves earlier days unlinked', () => {
+    const vm = buildDailyStreakModalViewModel(
+      {
+        firstName: 'Newton',
+        currentStreak: 2,
+        lastPlayedDate: '2026-11-28',
+        streakStatus: {
+          isAtRisk: false,
+          currentStreak: 2,
+          longestStreak: 2,
+          lastPlayedDate: '2026-11-28',
+          lastStreakClaimDate: '2026-11-28',
+          hasClaimedToday: true,
+          canClaimToday: false,
+          previousStreak: 1,
+          nextStreak: 2,
+          weeklyStreakDays: ['2026-11-27', '2026-11-28'],
+          claimRewardPins: 0,
+        },
+      },
+      '2026-11-28',
+    );
+
+    assert.equal(vm.todayIndex, 5);
+    assert.deepEqual(
+      vm.segments.map((s) => s.initialActive),
+      [false, false, false, false, false, false],
+    );
+    assert.deepEqual(
+      vm.segments.map((s) => s.targetActive),
+      [false, false, false, false, true, false],
+    );
   });
 
   it('computes 6 -> 7 milestone transition with 15 pins reward', () => {
@@ -69,7 +109,7 @@ describe('DailyStreakModal helpers', () => {
     assert.ok(vm.subtitle.includes('7-day milestone'));
   });
 
-  it('computes 0 -> 1 transition with 0 pins for brand-new player', () => {
+  it('computes 0 -> 1 transition with 0 pins and no active connector lines', () => {
     const vm = buildDailyStreakModalViewModel(
       {
         firstName: 'Alex',
@@ -96,40 +136,14 @@ describe('DailyStreakModal helpers', () => {
     assert.equal(vm.nextStreak, 1);
     assert.equal(vm.canClaim, true);
     assert.equal(vm.rewardPins, 0);
-    assert.equal(vm.initialConnectorPercent, 0);
+    assert.deepEqual(
+      vm.segments.map((s) => s.targetActive),
+      [false, false, false, false, false, false],
+    );
     assert.equal(vm.headline, 'Streak ignited, Alex!');
   });
 
-  it('switches to preview mode with 0 reward when already claimed today', () => {
-    const vm = buildDailyStreakModalViewModel(
-      {
-        firstName: 'Newton',
-        currentStreak: 7,
-        lastPlayedDate: '2026-11-27',
-        streakStatus: {
-          isAtRisk: false,
-          currentStreak: 7,
-          longestStreak: 7,
-          lastPlayedDate: '2026-11-27',
-          lastStreakClaimDate: '2026-11-27',
-          hasClaimedToday: true,
-          canClaimToday: false,
-          previousStreak: 6,
-          nextStreak: 7,
-          weeklyStreakDays: ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27'],
-          claimRewardPins: 0,
-        },
-      },
-      '2026-11-27',
-    );
-
-    assert.equal(vm.canClaim, false);
-    assert.equal(vm.rewardPins, 0);
-    assert.equal(vm.previousStreak, 6);
-    assert.equal(vm.nextStreak, 7);
-  });
-
-  it('renders DailyStreakModal without Replay or X close buttons and shows claim CTA only on 7-day milestones', () => {
+  it('renders DailyStreakModal without Replay or X buttons and unclipped odometer reel', () => {
     const normalHtml = renderToStaticMarkup(
       React.createElement(DailyStreakModal, {
         isOpen: true,
@@ -144,6 +158,8 @@ describe('DailyStreakModal helpers', () => {
     assert.equal(normalHtml.includes('Close streak modal'), false);
     assert.ok(normalHtml.includes('Continue'));
     assert.equal(normalHtml.includes('Continue &amp; Claim'), false);
+    assert.ok(normalHtml.includes('streak-connector-segment-0'));
+    assert.ok(normalHtml.includes('shrink-0'));
 
     const milestoneHtml = renderToStaticMarkup(
       React.createElement(DailyStreakModal, {

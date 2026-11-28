@@ -6,6 +6,12 @@ import {
   type WeeklyStreakDayItem,
 } from '@flagora/core';
 
+export interface WeeklyConnectorSegment {
+  index: number;
+  initialActive: boolean;
+  targetActive: boolean;
+}
+
 export interface DailyStreakModalViewModel {
   previousStreak: number;
   nextStreak: number;
@@ -14,9 +20,8 @@ export interface DailyStreakModalViewModel {
   headline: string;
   subtitle: string;
   days: WeeklyStreakDayItem[];
+  segments: WeeklyConnectorSegment[];
   todayIndex: number;
-  initialConnectorPercent: number;
-  targetConnectorPercent: number;
 }
 
 export function buildDailyStreakModalViewModel(
@@ -62,21 +67,20 @@ export function buildDailyStreakModalViewModel(
     todayUtcDate,
   );
 
-  let earliestPastCompleted = -1;
-  let latestPastCompleted = -1;
-  for (const day of track.days) {
-    if (day.isPast && day.isCompleted) {
-      if (earliestPastCompleted === -1) earliestPastCompleted = day.dayIndex;
-      latestPastCompleted = day.dayIndex;
-    }
+  const segments: WeeklyConnectorSegment[] = [];
+  for (let i = 0; i < track.days.length - 1; i++) {
+    const leftDay = track.days[i];
+    const rightDay = track.days[i + 1];
+    const isPastConsecutive =
+      leftDay.isPast && leftDay.isCompleted && rightDay.isPast && rightDay.isCompleted;
+    const connectsToToday = leftDay.isPast && leftDay.isCompleted && rightDay.isToday;
+
+    segments.push({
+      index: i,
+      initialActive: isPastConsecutive,
+      targetActive: isPastConsecutive || connectsToToday,
+    });
   }
-
-  const initialConnectorPercent =
-    latestPastCompleted > 0 && earliestPastCompleted !== -1
-      ? Number(((latestPastCompleted / 6) * 100).toFixed(2))
-      : 0;
-
-  const targetConnectorPercent = Number(((track.todayIndex / 6) * 100).toFixed(2));
 
   const milestoneReward = getStreakClaimRewardPins(nextStreak);
   const rewardPins =
@@ -102,8 +106,7 @@ export function buildDailyStreakModalViewModel(
     headline,
     subtitle,
     days: track.days,
+    segments,
     todayIndex: track.todayIndex,
-    initialConnectorPercent,
-    targetConnectorPercent,
   };
 }

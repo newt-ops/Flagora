@@ -27,16 +27,6 @@ interface EmberParticle {
   color: string;
 }
 
-function getConnectorWidthClass(percent: number): string {
-  if (percent >= 95) return 'w-full';
-  if (percent >= 80) return 'w-[83.33%]';
-  if (percent >= 60) return 'w-[66.67%]';
-  if (percent >= 45) return 'w-[50%]';
-  if (percent >= 30) return 'w-[33.33%]';
-  if (percent >= 12) return 'w-[16.67%]';
-  return 'w-0';
-}
-
 export function DailyStreakModal({
   isOpen,
   firstName,
@@ -415,10 +405,6 @@ export function DailyStreakModal({
 
   if (!isOpen) return null;
 
-  const connectorWidthClass = getConnectorWidthClass(
-    stepConnectorFilled ? vm.targetConnectorPercent : vm.initialConnectorPercent,
-  );
-
   return (
     <div
       role="dialog"
@@ -448,23 +434,23 @@ export function DailyStreakModal({
 
         <div className="relative z-10 text-center mb-4">
           <div
-            className="relative h-14 overflow-hidden flex items-center justify-center mx-auto"
+            className="relative h-14 overflow-hidden mx-auto"
             aria-label={`${vm.nextStreak} Day Streak`}
           >
             <div
-              className={`flex flex-col transition-transform duration-700 ease-[cubic-bezier(0.2,1.2,0.3,1)] ${
+              className={`flex flex-col transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 stepOdometerRolled ? '-translate-y-1/2' : 'translate-y-0'
               }`}
             >
               <span
                 data-testid="odometer-from"
-                className="h-14 flex items-center justify-center text-5xl font-black text-tg-text tabular-nums"
+                className="h-14 shrink-0 flex items-center justify-center text-5xl font-black leading-none text-tg-text tabular-nums"
               >
                 {vm.previousStreak}
               </span>
               <span
                 data-testid="odometer-to"
-                className="h-14 flex items-center justify-center text-5xl font-black text-tg-button tabular-nums"
+                className="h-14 shrink-0 flex items-center justify-center text-5xl font-black leading-none text-tg-button tabular-nums"
               >
                 {vm.nextStreak}
               </span>
@@ -483,11 +469,21 @@ export function DailyStreakModal({
           className="relative z-10 rounded-2xl bg-tg-secondary-bg border border-tg-separator p-3.5 mb-4 shadow-none"
           aria-label="Weekly Streak Progress"
         >
-          <div className="relative grid grid-cols-7 items-center gap-1">
-            <div className="absolute bottom-[14px] left-[7.14%] right-[7.14%] h-1 rounded-full bg-tg-bg overflow-hidden">
-              <div
-                className={`weekly-connector-fill h-full rounded-full bg-tg-button ${connectorWidthClass}`}
-              />
+          <div className="relative grid grid-cols-7 items-center">
+            <div className="absolute bottom-[14px] left-[7.14%] right-[7.14%] h-1 grid grid-cols-6 pointer-events-none">
+              {vm.segments.map((segment) => {
+                const isFilled = stepConnectorFilled ? segment.targetActive : segment.initialActive;
+                return (
+                  <div key={segment.index} className="h-full overflow-hidden">
+                    <div
+                      data-testid={`streak-connector-segment-${segment.index}`}
+                      className={`weekly-connector-fill h-full bg-tg-button ${
+                        isFilled ? 'w-full' : 'w-0'
+                      }`}
+                    />
+                  </div>
+                );
+              })}
             </div>
 
             {vm.days.map((day) => {
