@@ -205,3 +205,44 @@ export function getContinentFantasyLore(continent: Continent): ContinentFantasyL
       };
   }
 }
+
+export interface ContinentAtlasMeta {
+  coords: string;
+  sampleIsoCodes: string[];
+}
+
+export function getContinentAtlasMeta(continent: Continent): ContinentAtlasMeta {
+  switch (continent) {
+    case 'africa':
+      return {
+        coords: "08°58'N • 38°45'E",
+        sampleIsoCodes: ['et', 'ke', 'ma', 'ng', 'za'],
+      };
+    case 'asia':
+      return {
+        coords: "35°41'N • 139°41'E",
+        sampleIsoCodes: ['jp', 'kr', 'ps', 'th', 'vn'],
+      };
+    case 'europe':
+      return {
+        coords: "48°51'N • 02°21'E",
+        sampleIsoCodes: ['fr', 'se', 'it', 'de', 'es'],
+      };
+    case 'americas':
+      return {
+        coords: "15°47'S • 47°52'W",
+        sampleIsoCodes: ['br', 'ca', 'ar', 'mx', 'co'],
+      };
+    case 'oceania':
+      return {
+        coords: "35°16'S • 149°07'E",
+        sampleIsoCodes: ['au', 'nz', 'fj', 'pg', 'ws'],
+      };
+    case 'world':
+    default:
+      return {
+        coords: "00°00'N • 00°00'E",
+        sampleIsoCodes: ['jp', 'et', 'br', 'fr', 'au'],
+      };
+  }
+}

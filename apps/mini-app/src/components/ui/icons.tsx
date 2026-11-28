@@ -14,6 +14,7 @@ import {
   Tick01Icon as HugeCheckIcon,
   CheckmarkCircle01Icon as HugeCheckCircleIcon,
   ArrowLeft01Icon as HugeArrowLeftIcon,
+  ArrowRight01Icon as HugeArrowRightIcon,
   Loading03Icon as HugeLoaderIcon,
   UserIcon as HugeUserIcon,
   UserGroupIcon as HugeUsersIcon,
@@ -91,6 +92,7 @@ export const Copy = createHugeIcon(HugeCopyIcon);
 export const Check = createHugeIcon(HugeCheckIcon);
 export const CheckCircle2 = createHugeIcon(HugeCheckCircleIcon);
 export const ArrowLeft = createHugeIcon(HugeArrowLeftIcon);
+export const ArrowRight = createHugeIcon(HugeArrowRightIcon);
 export const Loader2 = createHugeIcon(HugeLoaderIcon);
 export const User = createHugeIcon(HugeUserIcon);
 export const Users = createHugeIcon(HugeUsersIcon);
